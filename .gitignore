@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtualenvs and tool caches
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# IDE / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Local runtime config
+config.json
+.env
+.env.*
+
+# Project data outputs (keep only examples)
+data/demos_raw/**
+data/demos_extracted/**
+data/parsed/**
+data/datasets/**
+data/metadata/*.parquet
+data/metadata/*.csv
+!data/metadata/demo_sources.example.csv
