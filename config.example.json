@@ -10,6 +10,7 @@
     "download",
     "extract",
     "parse",
+    "extract-micro-events",
     "build-dataset"
   ],
   "directories": {
@@ -17,6 +18,7 @@
     "demos_raw": "data/demos_raw",
     "demos_extracted": "data/demos_extracted",
     "parsed": "data/parsed",
+    "parsed_micro": "data/parsed_micro",
     "datasets": "data/datasets",
     "metadata": "data/metadata"
   },

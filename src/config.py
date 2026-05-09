@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-PipelineMode = Literal["download", "extract", "parse", "build-dataset"]
+PipelineMode = Literal[
+    "download", "extract", "parse", "extract-micro-events", "build-dataset"
+]
 
 
 def _resolve_path(base_dir: Path, value: str | Path) -> Path:
@@ -21,6 +23,7 @@ class DirectoryConfig:
     demos_raw: Path = Path("data/demos_raw")
     demos_extracted: Path = Path("data/demos_extracted")
     parsed: Path = Path("data/parsed")
+    parsed_micro: Path = Path("data/parsed_micro")
     datasets: Path = Path("data/datasets")
     metadata: Path = Path("data/metadata")
 
@@ -33,6 +36,9 @@ class DirectoryConfig:
                 cfg_dir, data.get("demos_extracted", "data/demos_extracted")
             ),
             parsed=_resolve_path(cfg_dir, data.get("parsed", "data/parsed")),
+            parsed_micro=_resolve_path(
+                cfg_dir, data.get("parsed_micro", "data/parsed_micro")
+            ),
             datasets=_resolve_path(cfg_dir, data.get("datasets", "data/datasets")),
             metadata=_resolve_path(cfg_dir, data.get("metadata", "data/metadata")),
         )
@@ -43,6 +49,7 @@ class DirectoryConfig:
             self.demos_raw,
             self.demos_extracted,
             self.parsed,
+            self.parsed_micro,
             self.datasets,
             self.metadata,
             self.parsed / "ticks",
@@ -115,7 +122,13 @@ class AppConfig:
     match_urls: list[str] = field(default_factory=list)
     per_player_demo_limit: int = 20
     modes: list[PipelineMode] = field(
-        default_factory=lambda: ["download", "extract", "parse", "build-dataset"]
+        default_factory=lambda: [
+            "download",
+            "extract",
+            "parse",
+            "extract-micro-events",
+            "build-dataset",
+        ]
     )
     directories: DirectoryConfig = field(default_factory=DirectoryConfig)
     download: DownloadConfig = field(default_factory=DownloadConfig)
@@ -129,7 +142,7 @@ class AppConfig:
             match_urls=[str(url) for url in data.get("match_urls", [])],
             per_player_demo_limit=int(data.get("per_player_demo_limit", 20)),
             modes=[str(mode) for mode in data.get("modes", [])]
-            or ["download", "extract", "parse", "build-dataset"],
+            or ["download", "extract", "parse", "extract-micro-events", "build-dataset"],
             directories=DirectoryConfig.from_dict(
                 cfg_dir, data.get("directories", {})
             ),
@@ -172,12 +185,19 @@ def write_default_config(path: str | Path = "config.example.json") -> Path:
         "demo_urls": [],
         "match_urls": [],
         "per_player_demo_limit": 10,
-        "modes": ["download", "extract", "parse", "build-dataset"],
+        "modes": [
+            "download",
+            "extract",
+            "parse",
+            "extract-micro-events",
+            "build-dataset",
+        ],
         "directories": {
             "data_root": "data",
             "demos_raw": "data/demos_raw",
             "demos_extracted": "data/demos_extracted",
             "parsed": "data/parsed",
+            "parsed_micro": "data/parsed_micro",
             "datasets": "data/datasets",
             "metadata": "data/metadata",
         },
@@ -199,4 +219,3 @@ def write_default_config(path: str | Path = "config.example.json") -> Path:
     with out_path.open("w", encoding="utf-8") as fp:
         json.dump(data, fp, ensure_ascii=True, indent=2)
     return out_path
-

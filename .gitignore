@@ -24,6 +24,7 @@ dist/
 # IDE / OS
 .vscode/
 .idea/
+.ipynb_checkpoints/
 Thumbs.db
 .DS_Store
 
@@ -36,7 +37,9 @@ config.json
 data/demos_raw/**
 data/demos_extracted/**
 data/parsed/**
+data/parsed_micro/**
 data/datasets/**
+data/uploads/**
 data/metadata/*.parquet
 data/metadata/*.csv
 !data/metadata/demo_sources.example.csv

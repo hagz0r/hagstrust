@@ -19,6 +19,7 @@ project_root/
     demos_extracted/
     parsed/
       ticks/
+    parsed_micro/
     datasets/
     metadata/
   src/
@@ -26,6 +27,7 @@ project_root/
     download_demos.py
     extract_archives.py
     parse_demos.py
+    extract_micro_events.py
     build_dataset.py
     utils/
       __init__.py
@@ -108,6 +110,7 @@ uv run python src/download_demos.py --mode urls --source-file data/metadata/demo
 uv run python src/download_demos.py
 uv run python src/extract_archives.py
 uv run python src/parse_demos.py
+uv run python src/extract_micro_events.py
 uv run python src/build_dataset.py
 ```
 
@@ -115,6 +118,7 @@ uv run python src/build_dataset.py
 
 ```bash
 uv run python src/parse_demos.py --limit 5 --no-ticks
+uv run python src/extract_micro_events.py --tick-step 8 --limit 5
 uv run python src/extract_archives.py --overwrite
 ```
 
@@ -127,6 +131,13 @@ uv run python src/extract_archives.py --overwrite
 - `data/parsed/kills.parquet`
 - `data/parsed/shots.parquet`
 - `data/parsed/ticks/ticks_<demo>.parquet` (если `parse_ticks=true`)
+
+После `extract_micro_events.py`:
+
+- `data/parsed_micro/aim.parquet`
+- `data/parsed_micro/shots.parquet`
+- `data/parsed_micro/movement.parquet`
+- `data/parsed_micro/damages.parquet` (опциональный источник для `is_hit`)
 
 После `build_dataset.py`:
 
@@ -149,6 +160,56 @@ uv run python src/extract_archives.py --overwrite
 - `total_shots`
 - `total_rounds`
 - `map_name`
+
+## Micro-level данные
+
+`extract_micro_events.py` читает `.dem` из `data/demos_extracted/` и сохраняет поведенческие таблицы отдельно от агрегированного датасета.
+
+```bash
+uv run python src/extract_micro_events.py --tick-step 8
+```
+
+`--tick-step` задает downsampling tick-level данных: `8` означает сохранить каждый восьмой тик для `aim` и `movement`. Это снижает размер parquet без изменения event-level выстрелов.
+
+`aim.parquet` содержит:
+
+- `demo_file`
+- `player_id`
+- `player_name`
+- `tick`
+- `timestamp`
+- `round_num`
+- `yaw`
+- `pitch`
+- `yaw_unwrapped`
+
+`shots.parquet` содержит:
+
+- `demo_file`
+- `player_id`
+- `player_name`
+- `tick`
+- `timestamp`
+- `round_num`
+- `weapon`
+- `shot_index`
+- `ammo_before`
+- `ammo_after`
+- `is_hit`
+- `is_hit_source`
+
+`movement.parquet` содержит:
+
+- `demo_file`
+- `player_id`
+- `player_name`
+- `tick`
+- `timestamp`
+- `round_num`
+- `x`
+- `y`
+- `z`
+- `velocity`
 
 ## Валидации и логи
 
@@ -176,3 +237,5 @@ uv run python src/extract_archives.py --overwrite
 3. Автоматический HTML scraping матч-страниц намеренно не включен в основной поток (чтобы не было хрупкого и потенциально ненадежного обхода).
 4. `match_id` определяется из manifest или по эвристике имени файла; не всегда доступен.
 5. Для больших объёмов tick-данных лучше хранить тики по-демочно (уже реализовано), а дальше делать отдельный этап агрегации.
+6. `is_hit` в micro `shots.parquet` выводится эвристически из damage events в окне после `weapon_fire`, если damage events доступны.
+7. Доступность `yaw`, `pitch`, `velocity` зависит от того, какие props отдаёт текущая связка `awpy`/`demoparser2` для конкретной демки.
