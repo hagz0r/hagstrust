@@ -122,6 +122,86 @@ export type FeedbackSubmitRequest = {
 
 export type HealthResponse = { status: string };
 
+export type AnalyzeJobStatus =
+  | "pending"
+  | "parsing"
+  | "persisting"
+  | "done"
+  | "failed";
+
+export type AnalyzeJobCreatedResponse = {
+  job_id: string;
+  status: AnalyzeJobStatus;
+  demos_uploaded: number;
+};
+
+export type JobStatusResponse = {
+  job_id: string;
+  status: AnalyzeJobStatus;
+  current_stage: string | null;
+  total_demos: number | null;
+  parsed_demos: number | null;
+  feature_sets: number | null;
+  fingerprints: number | null;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  metadata: Record<string, unknown>;
+};
+
+export type MatchItem = {
+  match_id: string;
+  external_match_id: string;
+  map_name: string | null;
+  started_at: string | null;
+  team_name: string | null;
+};
+
+export type PlayerItem = {
+  account_id: string;
+  external_user_id: string;
+  canonical_name: string | null;
+  matches: MatchItem[];
+};
+
+export type JobPlayersResponse = {
+  job_id: string;
+  players: PlayerItem[];
+};
+
+export type SimilarityScope = "per_match" | "aggregated";
+
+export type SimilaritySearchRequest = {
+  account_id: string;
+  match_id?: string | null;
+  feature_version?: string;
+  scope: SimilarityScope;
+  top_n?: number;
+};
+
+export type SimilarityCandidate = {
+  account_id: string;
+  external_user_id: string;
+  canonical_name: string | null;
+  match_id: string | null;
+  external_match_id: string | null;
+  map_name: string | null;
+  similarity: number;
+  confidence: number;
+  sample_count: number | null;
+  completeness_score: number | null;
+  same_player: boolean;
+};
+
+export type SimilaritySearchResponse = {
+  source_account_id: string;
+  source_external_user_id: string;
+  source_match_id: string | null;
+  feature_version: string;
+  scope: string;
+  candidates: SimilarityCandidate[];
+};
+
 export type ApiClient = {
   health(signal?: AbortSignal): Promise<HealthResponse>;
   listAdapters(signal?: AbortSignal): Promise<AdapterListingResponse>;
@@ -142,4 +222,20 @@ export type ApiClient = {
     payload: FeedbackSubmitRequest,
     signal?: AbortSignal,
   ): Promise<FeedbackSubmitResponse>;
+  createAnalyzeJob(
+    files: File[],
+    signal?: AbortSignal,
+  ): Promise<AnalyzeJobCreatedResponse>;
+  getJobStatus(
+    jobId: string,
+    signal?: AbortSignal,
+  ): Promise<JobStatusResponse>;
+  getJobPlayers(
+    jobId: string,
+    signal?: AbortSignal,
+  ): Promise<JobPlayersResponse>;
+  searchSimilar(
+    payload: SimilaritySearchRequest,
+    signal?: AbortSignal,
+  ): Promise<SimilaritySearchResponse>;
 };

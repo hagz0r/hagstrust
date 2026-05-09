@@ -1,12 +1,17 @@
 import type {
   AccountKeyInput,
   AdapterListingResponse,
+  AnalyzeJobCreatedResponse,
   ApiClient,
   BatchStatusResponse,
   FeedbackSubmitRequest,
   FeedbackSubmitResponse,
   HealthResponse,
+  JobPlayersResponse,
+  JobStatusResponse,
   LinkedCandidatesResponse,
+  SimilaritySearchRequest,
+  SimilaritySearchResponse,
 } from "./types";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:8000";
@@ -50,6 +55,7 @@ async function request<T>(
   init: RequestInit,
   signal?: AbortSignal,
 ): Promise<T> {
+  const sendsJsonBody = typeof init.body === "string";
   let response: Response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
@@ -57,7 +63,7 @@ async function request<T>(
       signal,
       headers: {
         Accept: "application/json",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(sendsJsonBody ? { "Content-Type": "application/json" } : {}),
         ...init.headers,
       },
     });
@@ -124,6 +130,41 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
       request<FeedbackSubmitResponse>(
         baseUrl,
         "/v1/feedback/link",
+        { method: "POST", body: JSON.stringify(payload) },
+        signal,
+      ),
+
+    createAnalyzeJob: (files: File[], signal) => {
+      const formData = new FormData();
+      for (const file of files) formData.append("files", file, file.name);
+      return request<AnalyzeJobCreatedResponse>(
+        baseUrl,
+        "/v1/jobs/analyze",
+        { method: "POST", body: formData },
+        signal,
+      );
+    },
+
+    getJobStatus: (jobId: string, signal) =>
+      request<JobStatusResponse>(
+        baseUrl,
+        `/v1/jobs/${encodeSegment(jobId)}`,
+        { method: "GET" },
+        signal,
+      ),
+
+    getJobPlayers: (jobId: string, signal) =>
+      request<JobPlayersResponse>(
+        baseUrl,
+        `/v1/jobs/${encodeSegment(jobId)}/players`,
+        { method: "GET" },
+        signal,
+      ),
+
+    searchSimilar: (payload: SimilaritySearchRequest, signal) =>
+      request<SimilaritySearchResponse>(
+        baseUrl,
+        "/v1/similarity/search",
         { method: "POST", body: JSON.stringify(payload) },
         signal,
       ),

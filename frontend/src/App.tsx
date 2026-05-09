@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { ShellLayout, type ConnectionStatus } from "@/components/layout/ShellLayout";
 import { AdaptersPage } from "@/pages/AdaptersPage";
+import { AnalyzePage } from "@/pages/AnalyzePage";
 import { BatchesPage } from "@/pages/BatchesPage";
 import { CandidatesPage } from "@/pages/CandidatesPage";
 import { apiClient } from "@/api/client";
@@ -29,6 +30,7 @@ export function App() {
       onSelectView={setView}
       view={view}
     >
+      {view === "analyze" ? <AnalyzePage /> : null}
       {view === "adapters" ? <AdaptersPage /> : null}
       {view === "batches" ? <BatchesPage /> : null}
       {view === "candidates" ? <CandidatesPage /> : null}

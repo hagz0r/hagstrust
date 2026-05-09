@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { GitCompare, Layers3, PackageSearch, ShieldCheck } from "lucide-react";
+import { GitCompare, Layers3, PackageSearch, ShieldCheck, UploadCloud } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,12 @@ type NavItem = {
 };
 
 const NAV_ITEMS: NavItem[] = [
+  {
+    id: "analyze",
+    label: "Analyze demos",
+    description: "Upload demos, find players similar across matches",
+    icon: UploadCloud,
+  },
   {
     id: "adapters",
     label: "Adapters",
