@@ -119,12 +119,15 @@ def _clamp01(value: float) -> float:
 class CS2Adapter:
     adapter_version: str = "cs2_adapter.v1"
     game_key: str = "cs2"
+    feature_version: str = CS2_FEATURE_SPEC_V1.feature_version
     capabilities: AdapterCapabilities = AdapterCapabilities(
         supports_batch_artifacts=True,
         supports_lazy_fetch=False,
         supported_artifact_types=("demo",),
         emits_canonical_events=True,
         emits_universal_traits=True,
+        accepted_extensions=(".dem",),
+        display_name="Counter-Strike 2",
     )
 
     def validate_manifest(self, manifest: BatchManifest) -> ValidationResult:

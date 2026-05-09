@@ -122,6 +122,21 @@ export type FeedbackSubmitRequest = {
 
 export type HealthResponse = { status: string };
 
+export type Game = {
+  game_key: string;
+  display_name: string;
+  adapter_version: string;
+  feature_version: string;
+  accepted_extensions: string[];
+  supported_artifact_types: string[];
+  emits_universal_traits: boolean;
+};
+
+export type GamesListResponse = {
+  games: Game[];
+  count: number;
+};
+
 export type AnalyzeJobStatus =
   | "pending"
   | "parsing"
@@ -208,6 +223,7 @@ export type UploadProgress = {
 };
 
 export type AnalyzeJobUploadOptions = {
+  game_key?: string;
   onProgress?: (progress: UploadProgress) => void;
   signal?: AbortSignal;
 };
@@ -226,6 +242,7 @@ export type JobEventFrame =
 
 export type ApiClient = {
   health(signal?: AbortSignal): Promise<HealthResponse>;
+  listGames(signal?: AbortSignal): Promise<GamesListResponse>;
   listAdapters(signal?: AbortSignal): Promise<AdapterListingResponse>;
   getBatchStatus(
     params: {

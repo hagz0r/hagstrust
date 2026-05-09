@@ -10,6 +10,7 @@ from fastapi import (
     APIRouter,
     Depends,
     File,
+    Form,
     HTTPException,
     Request,
     UploadFile,
@@ -54,18 +55,34 @@ def _isoformat_or_none(value: object) -> str | None:
 async def create_analyze_job(
     request: Request,
     files: list[UploadFile] = File(...),
+    game_key: str = Form("cs2"),
     session: AsyncSession = Depends(get_session),
     runner: AnalyzeJobRunner = Depends(get_runner),
     upload_dir: Path = Depends(get_upload_dir),
 ) -> AnalyzeJobCreatedResponse:
     if not files:
-        raise HTTPException(status_code=400, detail="at least one .dem file is required")
-    for upload in files:
-        if not upload.filename or not upload.filename.lower().endswith(".dem"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"unsupported file: {upload.filename!r} (only .dem accepted)",
-            )
+        raise HTTPException(status_code=400, detail="at least one artifact file is required")
+
+    adapter = runner.registry.try_get(game_key)
+    if adapter is None:
+        registered = ", ".join(runner.registry.list_game_keys()) or "(none)"
+        raise HTTPException(
+            status_code=400,
+            detail=f"unknown game_key={game_key!r}; registered: {registered}",
+        )
+
+    accepted = tuple(ext.lower() for ext in adapter.capabilities.accepted_extensions)
+    if accepted:
+        for upload in files:
+            name = (upload.filename or "").lower()
+            if not any(name.endswith(ext) for ext in accepted):
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"unsupported file for game_key={game_key!r}: {upload.filename!r}; "
+                        f"accepted extensions: {', '.join(accepted)}"
+                    ),
+                )
 
     tenant_id = await get_tenant_id_by_slug(session, runner.tenant_slug)
     job_id = await JobRepo(session).create(
@@ -75,6 +92,7 @@ async def create_analyze_job(
             "filenames": [upload.filename for upload in files],
             "tenant_slug": runner.tenant_slug,
             "platform_key": runner.platform_key,
+            "game_key": game_key,
         },
     )
     await session.commit()
@@ -92,7 +110,9 @@ async def create_analyze_job(
                 fp.write(chunk)
         saved_paths.append(target)
 
-    spawn_background_task(request.app, runner.run(job_id, saved_paths))
+    spawn_background_task(
+        request.app, runner.run(job_id, saved_paths, game_key=game_key)
+    )
 
     return AnalyzeJobCreatedResponse(
         job_id=job_id,

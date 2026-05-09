@@ -7,6 +7,7 @@ import type {
   BatchStatusResponse,
   FeedbackSubmitRequest,
   FeedbackSubmitResponse,
+  GamesListResponse,
   HealthResponse,
   JobPlayersResponse,
   JobStatusResponse,
@@ -109,6 +110,9 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
   return {
     health: (signal) => request<HealthResponse>(baseUrl, "/v1/health", { method: "GET" }, signal),
 
+    listGames: (signal) =>
+      request<GamesListResponse>(baseUrl, "/v1/games", { method: "GET" }, signal),
+
     listAdapters: (signal) =>
       request<AdapterListingResponse>(baseUrl, "/v1/adapters", { method: "GET" }, signal),
 
@@ -171,6 +175,7 @@ function uploadAnalyzeJob(
 ): Promise<AnalyzeJobCreatedResponse> {
   const formData = new FormData();
   for (const file of files) formData.append("files", file, file.name);
+  if (options?.game_key) formData.append("game_key", options.game_key);
   const url = `${baseUrl}/v1/jobs/analyze`;
 
   return new Promise<AnalyzeJobCreatedResponse>((resolve, reject) => {

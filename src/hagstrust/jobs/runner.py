@@ -21,7 +21,7 @@ from typing import Any, Callable, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hagstrust.adapters.cs2 import CS2Adapter
+from hagstrust.adapters.base import AdapterRegistry, GameAdapter
 from hagstrust.core.canonical import CanonicalParticipant
 from hagstrust.core.features import FeatureSet, FingerprintVector
 from hagstrust.features import build_fingerprints
@@ -71,21 +71,36 @@ class AnalyzeJobRunner:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         qdrant: QdrantVectorIndex,
+        registry: AdapterRegistry,
         *,
         tenant_slug: str = "local",
         platform_key: str = "local",
-        game_key: str = "cs2",
         event_bus: JobEventBus | None = None,
     ) -> None:
         self.session_factory = session_factory
         self.qdrant = qdrant
+        self.registry = registry
         self.tenant_slug = tenant_slug
         self.platform_key = platform_key
-        self.game_key = game_key
         self.event_bus = event_bus
-        self.adapter = CS2Adapter()
 
-    async def run(self, job_id: uuid.UUID, demo_paths: list[Path]) -> None:
+    async def run(
+        self,
+        job_id: uuid.UUID,
+        demo_paths: list[Path],
+        *,
+        game_key: str,
+    ) -> None:
+        adapter = self.registry.try_get(game_key)
+        if adapter is None:
+            await self._emit(
+                job_id,
+                status="failed",
+                finished_at=_now_utc(),
+                error=f"no adapter registered for game_key={game_key!r}",
+            )
+            return
+
         loop = asyncio.get_running_loop()
 
         def progress_threadsafe(parsed: int, total: int) -> None:
@@ -114,7 +129,7 @@ class AnalyzeJobRunner:
             )
 
             result = await asyncio.to_thread(
-                self._parse_with_progress_sync, demo_paths, progress_threadsafe
+                self._parse_with_progress_sync, demo_paths, progress_threadsafe, adapter, game_key
             )
 
             if not result.ok:
@@ -137,7 +152,7 @@ class AnalyzeJobRunner:
                 },
             )
 
-            persisted = await self._persist(job_id, result)
+            persisted = await self._persist(job_id, result, adapter, game_key)
 
             await self._emit(
                 job_id,
@@ -163,6 +178,8 @@ class AnalyzeJobRunner:
         self,
         demo_paths: list[Path],
         on_demo_parsed: ProgressCallback,
+        adapter: GameAdapter,
+        game_key: str,
     ) -> BatchWorkflowResult:
         """Build manifest, parse demos one-at-a-time, build features and
         fingerprints. Calls ``on_demo_parsed(parsed, total)`` after every
@@ -173,29 +190,30 @@ class AnalyzeJobRunner:
         """
         timestamp = _now_utc().strftime("%Y%m%dT%H%M%SZ")
         builder = PartnerBatchBuilder(
-            game_key=self.game_key,
+            game_key=game_key,
             platform_key=self.platform_key,
             batch_external_id=f"job-{timestamp}-{uuid.uuid4().hex[:8]}",
             metadata={"tenant_id": self.tenant_slug},
         )
+        artifact_type = adapter.capabilities.supported_artifact_types[0] if adapter.capabilities.supported_artifact_types else "demo"
         artifact_paths: dict[str, Path] = {}
         for demo_path in demo_paths:
             resolved = demo_path.expanduser().resolve()
             if not resolved.is_file():
-                raise FileNotFoundError(f"demo file not found: {resolved}")
+                raise FileNotFoundError(f"artifact file not found: {resolved}")
             artifact_external_id = resolved.name
             match_external_id = resolved.stem
             builder.add_local_artifact(
                 path=resolved,
                 artifact_external_id=artifact_external_id,
-                artifact_type="demo",
+                artifact_type=artifact_type,
                 match_external_id=match_external_id,
             )
             artifact_paths[artifact_external_id] = resolved
         manifest = builder.to_manifest()
 
         validation = manifest.validate()
-        adapter_validation = self.adapter.validate_manifest(manifest)
+        adapter_validation = adapter.validate_manifest(manifest)
         seen = {(issue.path, issue.message, issue.severity) for issue in validation.issues}
         for issue in adapter_validation.issues:
             key = (issue.path, issue.message, issue.severity)
@@ -227,7 +245,7 @@ class AnalyzeJobRunner:
         for index, artifact in enumerate(manifest.artifacts):
             local_path = Path(artifact_paths[artifact.artifact_external_id])
             raw_artifact = factory.build(manifest, artifact, local_path)
-            bundle = self.adapter.parse_artifact(raw_artifact)
+            bundle = adapter.parse_artifact(raw_artifact)
             canonical_bundles.append(bundle)
             try:
                 on_demo_parsed(index + 1, total)
@@ -236,9 +254,9 @@ class AnalyzeJobRunner:
 
         feature_sets: list[FeatureSet] = []
         for bundle in canonical_bundles:
-            feature_sets.extend(self.adapter.extract_features(bundle))
+            feature_sets.extend(adapter.extract_features(bundle))
 
-        fingerprints = build_fingerprints(self.adapter, feature_sets)
+        fingerprints = build_fingerprints(adapter, feature_sets)
 
         counts = WorkflowCounts(
             artifacts=total,
@@ -267,13 +285,15 @@ class AnalyzeJobRunner:
         self,
         job_id: uuid.UUID,
         result: BatchWorkflowResult,
+        adapter: GameAdapter,
+        game_key: str,
     ) -> dict[str, Any]:
         async with self.session_factory() as session:
             tenant_id = await get_tenant_id_by_slug(session, self.tenant_slug)
 
             batch_id = await BatchRepo(session).upsert(
                 tenant_id=tenant_id,
-                game_key=self.game_key,
+                game_key=game_key,
                 platform_key=self.platform_key,
                 batch_external_id=result.batch_external_id,
                 status="ok" if result.ok else "error",
@@ -283,13 +303,13 @@ class AnalyzeJobRunner:
                 job_id, status="persisting", batch_id=batch_id
             )
 
-            account_ids = await self._upsert_accounts(session, tenant_id, result)
-            match_ids = await self._upsert_matches(session, tenant_id, result)
+            account_ids = await self._upsert_accounts(session, tenant_id, game_key, result)
+            match_ids = await self._upsert_matches(session, tenant_id, game_key, result)
             await self._upsert_match_participants(session, account_ids, match_ids, result)
             await self._upsert_feature_sets(session, tenant_id, account_ids, match_ids, result)
 
             per_match_points, agg_points = self._build_vector_points(
-                tenant_id, account_ids, match_ids, result
+                tenant_id, account_ids, match_ids, result, adapter
             )
             await self._upsert_aggregated_fingerprints(
                 session, tenant_id, account_ids, agg_points
@@ -308,6 +328,7 @@ class AnalyzeJobRunner:
         self,
         session: AsyncSession,
         tenant_id: uuid.UUID,
+        game_key: str,
         result: BatchWorkflowResult,
     ) -> dict[str, uuid.UUID]:
         account_ids: dict[str, uuid.UUID] = {}
@@ -319,7 +340,7 @@ class AnalyzeJobRunner:
         for external_user_id, participant in seen.items():
             account_id = await repo.upsert(
                 tenant_id=tenant_id,
-                game_key=self.game_key,
+                game_key=game_key,
                 platform_key=self.platform_key,
                 external_user_id=external_user_id,
                 canonical_name=participant.display_name,
@@ -331,6 +352,7 @@ class AnalyzeJobRunner:
         self,
         session: AsyncSession,
         tenant_id: uuid.UUID,
+        game_key: str,
         result: BatchWorkflowResult,
     ) -> dict[str, uuid.UUID]:
         repo = MatchRepo(session)
@@ -339,7 +361,7 @@ class AnalyzeJobRunner:
             metadata = {k: v for k, v in bundle.metadata.items() if v is not None}
             match_id = await repo.upsert(
                 tenant_id=tenant_id,
-                game_key=self.game_key,
+                game_key=game_key,
                 platform_key=self.platform_key,
                 external_match_id=bundle.match_external_id,
                 map_name=bundle.metadata.get("map_name"),
@@ -407,6 +429,7 @@ class AnalyzeJobRunner:
         account_ids: Mapping[str, uuid.UUID],
         match_ids: Mapping[str, uuid.UUID],
         result: BatchWorkflowResult,
+        adapter: GameAdapter,
     ) -> tuple[dict[str, list[VectorPoint]], dict[str, list[tuple[FingerprintVector, VectorPoint]]]]:
         per_match: dict[str, list[VectorPoint]] = {}
         for feature_set in result.feature_sets:
@@ -415,8 +438,8 @@ class AnalyzeJobRunner:
             match_id = match_ids.get(match_external_id) if match_external_id else None
             if account_id is None or match_id is None:
                 continue
-            game_fp = self.adapter.build_game_fingerprint([feature_set])
-            universal_fp = self.adapter.map_to_universal_traits([feature_set])
+            game_fp = adapter.build_game_fingerprint([feature_set])
+            universal_fp = adapter.map_to_universal_traits([feature_set])
             for fp in (game_fp, universal_fp):
                 collection = per_match_collection_name(fp.game_key, fp.feature_version)
                 point_id = per_match_point_id(
@@ -439,7 +462,7 @@ class AnalyzeJobRunner:
                 )
 
         aggregated: dict[str, list[tuple[FingerprintVector, VectorPoint]]] = {}
-        for fp in build_fingerprints(self.adapter, list(result.feature_sets)):
+        for fp in build_fingerprints(adapter, list(result.feature_sets)):
             account_id = account_ids.get(fp.external_user_id)
             if account_id is None:
                 continue

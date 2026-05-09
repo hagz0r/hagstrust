@@ -7,6 +7,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, AsyncIterator
 
+from hagstrust.adapters.base import AdapterRegistry
+from hagstrust.adapters.cs2 import CS2Adapter
 from hagstrust.jobs import AnalyzeJobRunner, JobEventBus
 from hagstrust.storage.db import (
     create_async_engine_from_config,
@@ -29,9 +31,15 @@ async def lifespan(app: "FastAPI") -> AsyncIterator[None]:
     session_factory = create_session_factory(engine)
     qdrant = QdrantVectorIndex(url=config.qdrant_url, api_key=config.qdrant_api_key)
     event_bus = JobEventBus()
+
+    registry = AdapterRegistry()
+    registry.register(CS2Adapter())
+    # Future: registry.register(ValorantAdapter()) etc.
+
     runner = AnalyzeJobRunner(
         session_factory=session_factory,
         qdrant=qdrant,
+        registry=registry,
         event_bus=event_bus,
     )
 
@@ -43,6 +51,7 @@ async def lifespan(app: "FastAPI") -> AsyncIterator[None]:
     app.state.session_factory = session_factory
     app.state.qdrant = qdrant
     app.state.event_bus = event_bus
+    app.state.registry = registry
     app.state.runner = runner
     app.state.upload_dir = upload_dir
     app.state.background_tasks = set()

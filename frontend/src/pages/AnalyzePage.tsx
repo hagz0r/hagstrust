@@ -27,6 +27,7 @@ import { ErrorState, EmptyState } from "@/components/ui/states";
 import { apiClient } from "@/api/client";
 import type {
   AnalyzeJobStatus,
+  Game,
   JobStatusResponse,
   MatchItem,
   PlayerItem,
@@ -38,28 +39,94 @@ import { useApiResource, useLazyAction } from "@/hooks/useApiResource";
 import { useJobStream } from "@/hooks/useJobStream";
 import { cn } from "@/lib/utils";
 
-const ACCEPTED_EXT = ".dem";
-
 export function AnalyzePage() {
   const [jobId, setJobId] = useState<string | null>(null);
+  const [selectedGameKey, setSelectedGameKey] = useState<string | null>(null);
+  const games = useApiResource((signal) => apiClient.listGames(signal), []);
+
+  const gameList = games.data?.games ?? [];
+
+  // Pin a default game once the catalogue loads.
+  useEffect(() => {
+    if (selectedGameKey === null && gameList.length > 0) {
+      setSelectedGameKey(gameList[0].game_key);
+    }
+  }, [gameList, selectedGameKey]);
+
+  const selectedGame =
+    gameList.find((game) => game.game_key === selectedGameKey) ?? null;
+
+  if (games.isLoading && games.data === null) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Analyze CS2 demos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Skeleton className="h-4 w-1/3" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (games.error) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Analyze</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ErrorState
+            message={games.error}
+            onRetry={games.refetch}
+            title="Could not load supported games"
+          />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (gameList.length === 0 || !selectedGame) {
+    return (
+      <Card>
+        <CardContent className="pt-6">
+          <EmptyState
+            description="Register an adapter on the backend to enable demo analysis."
+            title="No games registered"
+          />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="grid gap-6">
       <UploadCard
+        games={gameList}
+        hasActiveJob={jobId !== null}
         onJobCreated={setJobId}
         onReset={() => setJobId(null)}
-        hasActiveJob={jobId !== null}
+        onSelectGame={setSelectedGameKey}
+        selectedGame={selectedGame}
       />
-      {jobId ? <JobBoard key={jobId} jobId={jobId} /> : null}
+      {jobId ? (
+        <JobBoard key={jobId} jobId={jobId} game={selectedGame} />
+      ) : null}
     </div>
   );
 }
 
 function UploadCard({
+  games,
+  selectedGame,
+  onSelectGame,
   onJobCreated,
   onReset,
   hasActiveJob,
 }: {
+  games: Game[];
+  selectedGame: Game;
+  onSelectGame: (gameKey: string) => void;
   onJobCreated: (jobId: string) => void;
   onReset: () => void;
   hasActiveJob: boolean;
@@ -68,16 +135,32 @@ function UploadCard({
   const [dragActive, setDragActive] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const upload = useLazyAction((args: { files: File[] }, signal) =>
-    apiClient.createAnalyzeJob(args.files, {
-      onProgress: setUploadProgress,
-      signal,
-    }),
+  const upload = useLazyAction(
+    (args: { files: File[]; game_key: string }, signal) =>
+      apiClient.createAnalyzeJob(args.files, {
+        game_key: args.game_key,
+        onProgress: setUploadProgress,
+        signal,
+      }),
   );
+
+  const acceptedExtensions = useMemo(
+    () => selectedGame.accepted_extensions.map((ext) => ext.toLowerCase()),
+    [selectedGame],
+  );
+
+  // Drop files staged for a different game when the selection switches.
+  useEffect(() => {
+    setFiles((prev) =>
+      prev.filter((file) =>
+        acceptedExtensions.some((ext) => file.name.toLowerCase().endsWith(ext)),
+      ),
+    );
+  }, [acceptedExtensions]);
 
   function appendFiles(incoming: FileList | File[]) {
     const accepted = Array.from(incoming).filter((file) =>
-      file.name.toLowerCase().endsWith(ACCEPTED_EXT),
+      acceptedExtensions.some((ext) => file.name.toLowerCase().endsWith(ext)),
     );
     if (accepted.length === 0) return;
     setFiles((prev) => {
@@ -101,7 +184,7 @@ function UploadCard({
   async function handleSubmit() {
     if (files.length === 0) return;
     setUploadProgress({ loaded: 0, total: files.reduce((s, f) => s + f.size, 0) });
-    const result = await upload.run({ files });
+    const result = await upload.run({ files, game_key: selectedGame.game_key });
     setUploadProgress(null);
     if (result?.job_id) {
       onJobCreated(result.job_id);
@@ -136,15 +219,30 @@ function UploadCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Analyze CS2 demos</CardTitle>
+        <CardTitle>Analyze {selectedGame.display_name}</CardTitle>
         <CardDescription>
-          Drop one or more <code className="text-foreground">.dem</code> files. Hagstrust parses each demo,
-          builds per-match and aggregated fingerprints, and indexes them for similarity search.
+          Drop one or more{" "}
+          {acceptedExtensions.length > 0 ? (
+            <code className="text-foreground">{acceptedExtensions.join(" / ")}</code>
+          ) : (
+            <code className="text-foreground">artifact</code>
+          )}{" "}
+          files. Hagstrust parses each artifact, builds per-match and aggregated
+          fingerprints, and indexes them for similarity search.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
+        {games.length > 1 ? (
+          <GameSelector
+            games={games}
+            disabled={hasActiveJob || upload.state.isLoading}
+            onSelect={onSelectGame}
+            selectedGameKey={selectedGame.game_key}
+          />
+        ) : null}
+
         <div
-          aria-label="Demo upload dropzone"
+          aria-label="Artifact upload dropzone"
           className={cn(
             "rounded-lg border border-dashed border-border bg-card/40 px-6 py-10 text-center transition-colors",
             dragActive && "border-foreground bg-accent/40",
@@ -155,7 +253,7 @@ function UploadCard({
         >
           <Upload className="mx-auto size-8 text-muted-foreground" />
           <p className="mt-3 text-sm font-medium text-foreground">
-            Drop .dem files here, or
+            Drop {acceptedExtensions.join(" / ") || "artifact"} files here, or
           </p>
           <Button
             className="mt-2"
@@ -167,10 +265,10 @@ function UploadCard({
             browse files
           </Button>
           <p className="mt-3 text-xs text-muted-foreground">
-            Files larger than 1 GB are accepted; parsing typically takes ~2 min per 600 MB demo.
+            Files larger than 1 GB are accepted; parsing time depends on the adapter.
           </p>
           <input
-            accept={ACCEPTED_EXT}
+            accept={acceptedExtensions.join(",")}
             className="hidden"
             multiple
             onChange={(event) => {
@@ -256,7 +354,7 @@ function UploadCard({
   );
 }
 
-function JobBoard({ jobId }: { jobId: string }) {
+function JobBoard({ jobId, game }: { jobId: string; game: Game }) {
   const job = useJobStream(jobId);
   const isDone = job.data?.status === "done";
 
@@ -270,7 +368,7 @@ function JobBoard({ jobId }: { jobId: string }) {
         onRefresh={job.refetch}
         source={job.source}
       />
-      {isDone ? <PlayerWorkspace jobId={jobId} /> : null}
+      {isDone ? <PlayerWorkspace game={game} jobId={jobId} /> : null}
     </div>
   );
 }
@@ -394,7 +492,7 @@ function SourceBadge({ source }: { source: "ws" | "polling" | "initial" }) {
   );
 }
 
-function PlayerWorkspace({ jobId }: { jobId: string }) {
+function PlayerWorkspace({ game, jobId }: { game: Game; jobId: string }) {
   const players = useApiResource(
     (signal) => apiClient.getJobPlayers(jobId, signal),
     [jobId],
@@ -438,8 +536,16 @@ function PlayerWorkspace({ jobId }: { jobId: string }) {
   }, [selectedPlayer, selectedMatchId]);
 
   const search = useLazyAction(
-    (args: { account_id: string; match_id?: string | null; scope: SimilarityScope; top_n: number }, signal) =>
-      apiClient.searchSimilar(args, signal),
+    (
+      args: {
+        account_id: string;
+        match_id?: string | null;
+        feature_version: string;
+        scope: SimilarityScope;
+        top_n: number;
+      },
+      signal,
+    ) => apiClient.searchSimilar(args, signal),
   );
 
   async function runSearch() {
@@ -448,6 +554,7 @@ function PlayerWorkspace({ jobId }: { jobId: string }) {
     await search.run({
       account_id: selectedAccountId,
       match_id: scope === "per_match" ? selectedMatchId : null,
+      feature_version: game.feature_version,
       scope,
       top_n: topN,
     });
@@ -881,6 +988,47 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     <div className="rounded-md border border-border bg-card/40 px-3 py-2">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-1 text-base font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function GameSelector({
+  games,
+  selectedGameKey,
+  onSelect,
+  disabled,
+}: {
+  games: Game[];
+  selectedGameKey: string;
+  onSelect: (gameKey: string) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <Label className="text-xs uppercase tracking-wide text-muted-foreground">Game</Label>
+      <div className="inline-flex flex-wrap gap-1 rounded-md border border-border bg-card p-1">
+        {games.map((game) => {
+          const isActive = game.game_key === selectedGameKey;
+          return (
+            <button
+              aria-pressed={isActive}
+              className={cn(
+                "rounded-sm px-3 py-1.5 text-xs font-medium",
+                isActive
+                  ? "bg-accent text-accent-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+                disabled && "opacity-60 cursor-not-allowed",
+              )}
+              disabled={disabled}
+              key={game.game_key}
+              onClick={() => onSelect(game.game_key)}
+              type="button"
+            >
+              {game.display_name}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

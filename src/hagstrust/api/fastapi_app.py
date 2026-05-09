@@ -34,11 +34,13 @@ def create_app():
             "serving hagstrust.api.fastapi_app:create_app."
         ) from err
 
+    from hagstrust.api.routes import games as games_routes
     from hagstrust.api.routes import jobs as jobs_routes
     from hagstrust.api.routes import similarity as similarity_routes
     from hagstrust.api.state import lifespan
 
     app = FastAPI(title="Hagstrust Enterprise API", lifespan=lifespan)
+    app.include_router(games_routes.router)
     app.include_router(jobs_routes.router)
     app.include_router(similarity_routes.router)
     cors_origins = _resolve_cors_origins()

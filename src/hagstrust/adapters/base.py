@@ -17,6 +17,8 @@ class AdapterCapabilities:
     supported_artifact_types: tuple[str, ...]
     emits_canonical_events: bool
     emits_universal_traits: bool
+    accepted_extensions: tuple[str, ...] = ()
+    display_name: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +37,7 @@ class RawArtifact:
 class GameAdapter(Protocol):
     game_key: str
     adapter_version: str
+    feature_version: str
     capabilities: AdapterCapabilities
 
     def validate_manifest(self, manifest: BatchManifest) -> ValidationResult:
@@ -62,6 +65,12 @@ class AdapterRegistry:
 
     def get(self, game_key: str) -> GameAdapter:
         return self._adapters[game_key]
+
+    def try_get(self, game_key: str) -> GameAdapter | None:
+        return self._adapters.get(game_key)
+
+    def list_adapters(self) -> list[GameAdapter]:
+        return [self._adapters[key] for key in sorted(self._adapters)]
 
     def list_game_keys(self) -> list[str]:
         return sorted(self._adapters)
