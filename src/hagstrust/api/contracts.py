@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from hagstrust.core.identity import AccountKey
+from hagstrust.core.validation import ValidationIssue
 
 BatchStatus = Literal[
     "created",
@@ -13,6 +14,58 @@ BatchStatus = Literal[
     "completed",
     "failed",
 ]
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowStepResponse:
+    stage: str
+    state: str
+    reason: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "stage": self.stage,
+            "state": self.state,
+            "reason": self.reason,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class BatchPlanResponse:
+    game_key: str
+    platform_key: str
+    batch_external_id: str
+    runnable: bool
+    artifact_count: int
+    steps: tuple[WorkflowStepResponse, ...]
+    validation_errors: tuple[ValidationIssue, ...] = ()
+    validation_warnings: tuple[ValidationIssue, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "game_key": self.game_key,
+            "platform_key": self.platform_key,
+            "batch_external_id": self.batch_external_id,
+            "runnable": self.runnable,
+            "artifact_count": self.artifact_count,
+            "steps": [step.to_dict() for step in self.steps],
+            "validation_errors": [
+                {
+                    "path": issue.path,
+                    "message": issue.message,
+                    "severity": issue.severity,
+                }
+                for issue in self.validation_errors
+            ],
+            "validation_warnings": [
+                {
+                    "path": issue.path,
+                    "message": issue.message,
+                    "severity": issue.severity,
+                }
+                for issue in self.validation_warnings
+            ],
+        }
 
 
 @dataclass(frozen=True, slots=True)
