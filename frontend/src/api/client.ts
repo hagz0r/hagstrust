@@ -2,6 +2,7 @@ import type {
   AccountKeyInput,
   AdapterListingResponse,
   AnalyzeJobCreatedResponse,
+  AnalyzeJobUploadOptions,
   ApiClient,
   BatchStatusResponse,
   FeedbackSubmitRequest,
@@ -134,16 +135,8 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
         signal,
       ),
 
-    createAnalyzeJob: (files: File[], signal) => {
-      const formData = new FormData();
-      for (const file of files) formData.append("files", file, file.name);
-      return request<AnalyzeJobCreatedResponse>(
-        baseUrl,
-        "/v1/jobs/analyze",
-        { method: "POST", body: formData },
-        signal,
-      );
-    },
+    createAnalyzeJob: (files: File[], options?: AnalyzeJobUploadOptions) =>
+      uploadAnalyzeJob(baseUrl, files, options),
 
     getJobStatus: (jobId: string, signal) =>
       request<JobStatusResponse>(
@@ -169,6 +162,60 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
         signal,
       ),
   };
+}
+
+function uploadAnalyzeJob(
+  baseUrl: string,
+  files: File[],
+  options?: AnalyzeJobUploadOptions,
+): Promise<AnalyzeJobCreatedResponse> {
+  const formData = new FormData();
+  for (const file of files) formData.append("files", file, file.name);
+  const url = `${baseUrl}/v1/jobs/analyze`;
+
+  return new Promise<AnalyzeJobCreatedResponse>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.responseType = "text";
+    xhr.setRequestHeader("Accept", "application/json");
+
+    if (options?.onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && options.onProgress) {
+          options.onProgress({ loaded: event.loaded, total: event.total });
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      const text = xhr.responseText;
+      const payload: unknown = text.length > 0 ? safeJson(text) : null;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(payload as AnalyzeJobCreatedResponse);
+        return;
+      }
+      const detail = extractDetail(payload) ?? xhr.statusText;
+      reject(new ApiError(xhr.status, detail, payload));
+    };
+
+    xhr.onerror = () => {
+      reject(new ApiError(0, `Cannot reach API at ${baseUrl}. Is the backend running?`));
+    };
+
+    xhr.onabort = () => {
+      reject(new DOMException("Upload aborted", "AbortError"));
+    };
+
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        xhr.abort();
+        return;
+      }
+      options.signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    }
+
+    xhr.send(formData);
+  });
 }
 
 export const apiBaseUrl = resolveBaseUrl();

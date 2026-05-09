@@ -17,7 +17,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -25,6 +25,7 @@ from hagstrust.adapters.cs2 import CS2Adapter
 from hagstrust.core.canonical import CanonicalParticipant
 from hagstrust.core.features import FeatureSet, FingerprintVector
 from hagstrust.features import build_fingerprints
+from hagstrust.jobs.events import JobEvent, JobEventBus
 from hagstrust.jobs.keys import (
     aggregated_point_id,
     per_match_collection_name,
@@ -46,13 +47,23 @@ from hagstrust.vector import (
     collection_name_for_fingerprint,
 )
 from hagstrust.vector.qdrant import QdrantVectorIndex
-from hagstrust.worker.pipeline import BatchWorkflowResult, BatchWorkflowService
+from hagstrust.worker.pipeline import (
+    BatchWorkflowResult,
+    DefaultRawArtifactFactory,
+    WorkflowCounts,
+)
 
 LOGGER = logging.getLogger(__name__)
+
+ProgressCallback = Callable[[int, int], None]
 
 
 def _now_utc() -> datetime:
     return datetime.now(tz=timezone.utc)
+
+
+def _isoformat_or_none(value: datetime | None) -> str | None:
+    return value.isoformat() if value is not None else None
 
 
 class AnalyzeJobRunner:
@@ -64,17 +75,34 @@ class AnalyzeJobRunner:
         tenant_slug: str = "local",
         platform_key: str = "local",
         game_key: str = "cs2",
+        event_bus: JobEventBus | None = None,
     ) -> None:
         self.session_factory = session_factory
         self.qdrant = qdrant
         self.tenant_slug = tenant_slug
         self.platform_key = platform_key
         self.game_key = game_key
+        self.event_bus = event_bus
         self.adapter = CS2Adapter()
 
     async def run(self, job_id: uuid.UUID, demo_paths: list[Path]) -> None:
+        loop = asyncio.get_running_loop()
+
+        def progress_threadsafe(parsed: int, total: int) -> None:
+            asyncio.run_coroutine_threadsafe(
+                self._emit(
+                    job_id,
+                    metadata={
+                        "current_stage": "parse",
+                        "total_demos": total,
+                        "parsed_demos": parsed,
+                    },
+                ),
+                loop,
+            )
+
         try:
-            await self._set_metadata(
+            await self._emit(
                 job_id,
                 status="parsing",
                 started_at=_now_utc(),
@@ -85,11 +113,13 @@ class AnalyzeJobRunner:
                 },
             )
 
-            result = await asyncio.to_thread(self._run_pipeline_sync, demo_paths)
+            result = await asyncio.to_thread(
+                self._parse_with_progress_sync, demo_paths, progress_threadsafe
+            )
 
             if not result.ok:
                 error_msgs = [error.message for error in result.errors]
-                await self._set_metadata(
+                await self._emit(
                     job_id,
                     status="failed",
                     finished_at=_now_utc(),
@@ -97,12 +127,11 @@ class AnalyzeJobRunner:
                 )
                 return
 
-            await self._set_metadata(
+            await self._emit(
                 job_id,
                 status="persisting",
                 metadata={
                     "current_stage": "persist",
-                    "total_demos": len(demo_paths),
                     "feature_sets": result.counts.feature_sets,
                     "fingerprints": result.counts.fingerprints,
                 },
@@ -110,15 +139,12 @@ class AnalyzeJobRunner:
 
             persisted = await self._persist(job_id, result)
 
-            await self._set_metadata(
+            await self._emit(
                 job_id,
                 status="done",
                 finished_at=_now_utc(),
                 metadata={
                     "current_stage": "done",
-                    "total_demos": len(demo_paths),
-                    "feature_sets": result.counts.feature_sets,
-                    "fingerprints": result.counts.fingerprints,
                     "batch_id": str(persisted["batch_id"]),
                     "match_ids": [str(mid) for mid in persisted["match_ids"].values()],
                     "account_count": len(persisted["account_ids"]),
@@ -126,14 +152,25 @@ class AnalyzeJobRunner:
             )
         except Exception as err:
             LOGGER.exception("analyze job %s failed", job_id)
-            await self._set_metadata(
+            await self._emit(
                 job_id,
                 status="failed",
                 finished_at=_now_utc(),
                 error=f"{type(err).__name__}: {err}",
             )
 
-    def _run_pipeline_sync(self, demo_paths: list[Path]) -> BatchWorkflowResult:
+    def _parse_with_progress_sync(
+        self,
+        demo_paths: list[Path],
+        on_demo_parsed: ProgressCallback,
+    ) -> BatchWorkflowResult:
+        """Build manifest, parse demos one-at-a-time, build features and
+        fingerprints. Calls ``on_demo_parsed(parsed, total)`` after every
+        successful demo parse so the runner can stream progress updates.
+
+        Returns a ``BatchWorkflowResult`` constructed manually so that the
+        existing ``_persist`` consumer keeps working unchanged.
+        """
         timestamp = _now_utc().strftime("%Y%m%dT%H%M%SZ")
         builder = PartnerBatchBuilder(
             game_key=self.game_key,
@@ -156,7 +193,75 @@ class AnalyzeJobRunner:
             )
             artifact_paths[artifact_external_id] = resolved
         manifest = builder.to_manifest()
-        return BatchWorkflowService(self.adapter).run(manifest, artifact_paths)
+
+        validation = manifest.validate()
+        adapter_validation = self.adapter.validate_manifest(manifest)
+        seen = {(issue.path, issue.message, issue.severity) for issue in validation.issues}
+        for issue in adapter_validation.issues:
+            key = (issue.path, issue.message, issue.severity)
+            if key not in seen:
+                validation.issues.append(issue)
+                seen.add(key)
+
+        if not validation.ok:
+            from hagstrust.worker.pipeline import WorkflowError, WorkflowStage
+
+            errors = tuple(
+                WorkflowError(stage=WorkflowStage.VALIDATE, message=issue.message, path=issue.path)
+                for issue in validation.errors
+            )
+            return BatchWorkflowResult(
+                game_key=manifest.game_key,
+                platform_key=manifest.platform_key,
+                batch_external_id=manifest.batch_external_id,
+                ok=False,
+                validation=validation,
+                counts=WorkflowCounts(artifacts=len(manifest.artifacts), errors=len(errors)),
+                stages=(),
+                errors=errors,
+            )
+
+        canonical_bundles = []
+        factory = DefaultRawArtifactFactory(default_tenant_id=self.tenant_slug)
+        total = len(manifest.artifacts)
+        for index, artifact in enumerate(manifest.artifacts):
+            local_path = Path(artifact_paths[artifact.artifact_external_id])
+            raw_artifact = factory.build(manifest, artifact, local_path)
+            bundle = self.adapter.parse_artifact(raw_artifact)
+            canonical_bundles.append(bundle)
+            try:
+                on_demo_parsed(index + 1, total)
+            except Exception:
+                LOGGER.exception("progress callback failed for demo %s", artifact.artifact_external_id)
+
+        feature_sets: list[FeatureSet] = []
+        for bundle in canonical_bundles:
+            feature_sets.extend(self.adapter.extract_features(bundle))
+
+        fingerprints = build_fingerprints(self.adapter, feature_sets)
+
+        counts = WorkflowCounts(
+            artifacts=total,
+            parsed_bundles=len(canonical_bundles),
+            feature_sets=len(feature_sets),
+            fingerprints=len(fingerprints),
+            vector_points=len(fingerprints),
+            errors=0,
+        )
+        return BatchWorkflowResult(
+            game_key=manifest.game_key,
+            platform_key=manifest.platform_key,
+            batch_external_id=manifest.batch_external_id,
+            ok=True,
+            validation=validation,
+            counts=counts,
+            stages=(),
+            errors=(),
+            canonical_bundles=tuple(canonical_bundles),
+            feature_sets=tuple(feature_sets),
+            fingerprints=tuple(fingerprints),
+            vector_points=(),
+        )
 
     async def _persist(
         self,
@@ -403,18 +508,22 @@ class AnalyzeJobRunner:
             self.qdrant.ensure_collection(collection, len(points[0].vector))
             self.qdrant.upsert(collection, points)
 
-    async def _set_metadata(
+    async def _emit(
         self,
         job_id: uuid.UUID,
         *,
-        status: str,
+        status: str | None = None,
         error: str | None = None,
         metadata: dict[str, Any] | None = None,
         started_at: datetime | None = None,
         finished_at: datetime | None = None,
     ) -> None:
+        """Persist the partial update, then publish a JobEvent reflecting the
+        merged post-update job state so WS subscribers see exactly what the DB
+        now holds."""
         async with self.session_factory() as session:
-            await JobRepo(session).update_status(
+            repo = JobRepo(session)
+            await repo.update_status(
                 job_id,
                 status=status,
                 error=error,
@@ -423,3 +532,16 @@ class AnalyzeJobRunner:
                 finished_at=finished_at,
             )
             await session.commit()
+
+            if self.event_bus is not None:
+                job = await repo.get(job_id)
+                if job is not None:
+                    event = JobEvent(
+                        job_id=job_id,
+                        status=job.status,
+                        metadata=dict(job.metadata_ or {}),
+                        error=job.error,
+                        started_at=_isoformat_or_none(job.started_at),
+                        finished_at=_isoformat_or_none(job.finished_at),
+                    )
+                    await self.event_bus.publish(event)

@@ -202,6 +202,28 @@ export type SimilaritySearchResponse = {
   candidates: SimilarityCandidate[];
 };
 
+export type UploadProgress = {
+  loaded: number;
+  total: number;
+};
+
+export type AnalyzeJobUploadOptions = {
+  onProgress?: (progress: UploadProgress) => void;
+  signal?: AbortSignal;
+};
+
+export type JobEventFrame =
+  | ({ type: "job.snapshot" | "job.update" } & {
+      job_id: string;
+      status: AnalyzeJobStatus;
+      metadata: Record<string, unknown>;
+      error: string | null;
+      started_at: string | null;
+      finished_at: string | null;
+    })
+  | { type: "heartbeat" }
+  | { type: "error"; message: string };
+
 export type ApiClient = {
   health(signal?: AbortSignal): Promise<HealthResponse>;
   listAdapters(signal?: AbortSignal): Promise<AdapterListingResponse>;
@@ -224,7 +246,7 @@ export type ApiClient = {
   ): Promise<FeedbackSubmitResponse>;
   createAnalyzeJob(
     files: File[],
-    signal?: AbortSignal,
+    options?: AnalyzeJobUploadOptions,
   ): Promise<AnalyzeJobCreatedResponse>;
   getJobStatus(
     jobId: string,

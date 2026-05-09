@@ -325,21 +325,28 @@ class JobRepo:
         self,
         job_id: uuid.UUID,
         *,
-        status: str,
+        status: str | None = None,
         error: str | None = None,
         metadata: dict[str, Any] | None = None,
         started_at: datetime | None = None,
         finished_at: datetime | None = None,
         batch_id: uuid.UUID | None = None,
     ) -> None:
+        """Update fields that are non-None. Metadata is merged into the existing
+        JSONB blob, not replaced — partial updates from progress callbacks
+        preserve fields written by earlier stages.
+        """
         job = await self.get(job_id)
         if job is None:
             raise ValueError(f"processing job {job_id} not found")
-        job.status = status
+        if status is not None:
+            job.status = status
         if error is not None:
             job.error = error
         if metadata is not None:
-            job.metadata_ = metadata
+            merged = dict(job.metadata_ or {})
+            merged.update(metadata)
+            job.metadata_ = merged
         if started_at is not None:
             job.started_at = started_at
         if finished_at is not None:

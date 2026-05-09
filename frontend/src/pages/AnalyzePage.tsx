@@ -32,13 +32,13 @@ import type {
   PlayerItem,
   SimilarityCandidate,
   SimilarityScope,
+  UploadProgress,
 } from "@/api/types";
 import { useApiResource, useLazyAction } from "@/hooks/useApiResource";
+import { useJobStream } from "@/hooks/useJobStream";
 import { cn } from "@/lib/utils";
 
-const POLL_INTERVAL_MS = 3000;
 const ACCEPTED_EXT = ".dem";
-const TERMINAL_STATUSES: AnalyzeJobStatus[] = ["done", "failed"];
 
 export function AnalyzePage() {
   const [jobId, setJobId] = useState<string | null>(null);
@@ -66,9 +66,13 @@ function UploadCard({
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [dragActive, setDragActive] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const upload = useLazyAction((args: { files: File[] }, signal) =>
-    apiClient.createAnalyzeJob(args.files, signal),
+    apiClient.createAnalyzeJob(args.files, {
+      onProgress: setUploadProgress,
+      signal,
+    }),
   );
 
   function appendFiles(incoming: FileList | File[]) {
@@ -96,7 +100,9 @@ function UploadCard({
 
   async function handleSubmit() {
     if (files.length === 0) return;
+    setUploadProgress({ loaded: 0, total: files.reduce((s, f) => s + f.size, 0) });
     const result = await upload.run({ files });
+    setUploadProgress(null);
     if (result?.job_id) {
       onJobCreated(result.job_id);
       setFiles([]);
@@ -106,6 +112,7 @@ function UploadCard({
   function handleNewSession() {
     upload.reset();
     setFiles([]);
+    setUploadProgress(null);
     onReset();
   }
 
@@ -205,6 +212,10 @@ function UploadCard({
           </div>
         ) : null}
 
+        {upload.state.isLoading && uploadProgress ? (
+          <UploadProgressBar progress={uploadProgress} />
+        ) : null}
+
         {upload.state.error ? (
           <Alert variant="destructive">
             <CircleAlert />
@@ -246,19 +257,7 @@ function UploadCard({
 }
 
 function JobBoard({ jobId }: { jobId: string }) {
-  const job = useApiResource(
-    (signal) => apiClient.getJobStatus(jobId, signal),
-    [jobId],
-  );
-
-  // Poll until job reaches a terminal state.
-  useEffect(() => {
-    if (!job.data) return;
-    if (TERMINAL_STATUSES.includes(job.data.status)) return;
-    const handle = window.setInterval(() => job.refetch(), POLL_INTERVAL_MS);
-    return () => window.clearInterval(handle);
-  }, [job.data?.status, job.refetch]);
-
+  const job = useJobStream(jobId);
   const isDone = job.data?.status === "done";
 
   return (
@@ -269,6 +268,7 @@ function JobBoard({ jobId }: { jobId: string }) {
         job={job.data}
         jobId={jobId}
         onRefresh={job.refetch}
+        source={job.source}
       />
       {isDone ? <PlayerWorkspace jobId={jobId} /> : null}
     </div>
@@ -281,12 +281,14 @@ function JobProgressCard({
   job,
   jobId,
   onRefresh,
+  source,
 }: {
   error: string | null;
   isLoading: boolean;
   job: JobStatusResponse | null;
   jobId: string;
   onRefresh: () => void;
+  source: "ws" | "polling" | "initial";
 }) {
   return (
     <Card>
@@ -300,16 +302,19 @@ function JobProgressCard({
             <code className="text-foreground">{jobId}</code>
           </CardDescription>
         </div>
-        <Button
-          disabled={isLoading}
-          onClick={onRefresh}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          <RefreshCw className={isLoading ? "animate-spin" : undefined} />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <SourceBadge source={source} />
+          <Button
+            disabled={isLoading}
+            onClick={onRefresh}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <RefreshCw className={isLoading ? "animate-spin" : undefined} />
+            Refresh
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="grid gap-4">
         {error ? (
@@ -322,6 +327,7 @@ function JobProgressCard({
         {!error && isLoading ? <Skeleton className="h-4 w-1/3" /> : null}
         {job ? (
           <div className="grid gap-4">
+            <ParseProgressBar job={job} />
             <div className="grid gap-2 md:grid-cols-4">
               <Stat label="Stage" value={job.current_stage ?? "—"} />
               <Stat label="Demos" value={job.total_demos ?? 0} />
@@ -341,6 +347,50 @@ function JobProgressCard({
         ) : null}
       </CardContent>
     </Card>
+  );
+}
+
+function ParseProgressBar({ job }: { job: JobStatusResponse }) {
+  const total = job.total_demos ?? 0;
+  if (total <= 0 || job.status === "done" || job.status === "failed") return null;
+  const parsed = job.parsed_demos ?? 0;
+  const isParsing = job.status === "parsing";
+  const ratio = isParsing
+    ? Math.max(0, Math.min(1, parsed / total))
+    : 1;
+  const pct = Math.round(ratio * 100);
+  const label =
+    job.status === "persisting"
+      ? `Persisting to Postgres + Qdrant…`
+      : `Parsing demo ${Math.min(parsed + 1, total)} of ${total}…`;
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex justify-between text-xs">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="tabular-nums">
+          {parsed}/{total}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className={cn(
+            "h-full transition-[width] duration-300",
+            job.status === "persisting" ? "bg-amber-400" : "bg-foreground",
+            job.status === "persisting" && "animate-pulse",
+          )}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SourceBadge({ source }: { source: "ws" | "polling" | "initial" }) {
+  if (source === "initial") return null;
+  return (
+    <Badge variant={source === "ws" ? "success" : "muted"}>
+      {source === "ws" ? "live stream" : "polling"}
+    </Badge>
   );
 }
 
@@ -831,6 +881,28 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     <div className="rounded-md border border-border bg-card/40 px-3 py-2">
       <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
       <p className="mt-1 text-base font-semibold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
+function UploadProgressBar({ progress }: { progress: UploadProgress }) {
+  const total = progress.total > 0 ? progress.total : 1;
+  const ratio = Math.max(0, Math.min(1, progress.loaded / total));
+  const pct = Math.round(ratio * 100);
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex justify-between text-xs">
+        <span className="text-muted-foreground">
+          Uploading… {formatBytes(progress.loaded)} / {formatBytes(progress.total)}
+        </span>
+        <span className="tabular-nums">{pct}%</span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full bg-foreground transition-[width] duration-150"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
     </div>
   );
 }

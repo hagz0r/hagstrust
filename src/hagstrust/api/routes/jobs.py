@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Request,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from hagstrust.api.dependencies import (
     get_runner,
@@ -23,13 +32,22 @@ from hagstrust.api.schemas import (
     PlayerItem,
 )
 from hagstrust.api.state import spawn_background_task
-from hagstrust.jobs import AnalyzeJobRunner
-from hagstrust.storage.db.models import Account, Match, MatchParticipant, ProcessingJob
+from hagstrust.jobs import AnalyzeJobRunner, JobEvent
+from hagstrust.storage.db.models import Account, Match, MatchParticipant
 from hagstrust.storage.db.repositories import JobRepo, get_tenant_id_by_slug
 
 router = APIRouter(prefix="/v1/jobs", tags=["jobs"])
 
 CHUNK_SIZE = 1024 * 1024
+WS_HEARTBEAT_SECONDS = 25.0
+
+
+def _isoformat_or_none(value: object) -> str | None:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()  # type: ignore[no-any-return]
+    return str(value)
 
 
 @router.post("/analyze", response_model=AnalyzeJobCreatedResponse)
@@ -176,3 +194,59 @@ async def get_job_players(
 
     players.sort(key=lambda p: (p.canonical_name or p.external_user_id))
     return JobPlayersResponse(job_id=job.id, players=players)
+
+
+@router.websocket("/{job_id}/events")
+async def stream_job_events(websocket: WebSocket, job_id: uuid.UUID) -> None:
+    """Push job status + metadata updates to a single subscriber as they happen.
+
+    Sends a snapshot frame on connect, then every event the runner publishes
+    via the in-process JobEventBus. Closes after a terminal event (done/failed)
+    or on client disconnect. Heartbeat frames keep the socket alive when the
+    runner is between updates.
+    """
+    bus = websocket.app.state.event_bus
+    factory = websocket.app.state.session_factory
+    await websocket.accept()
+
+    async with factory() as session:
+        job = await JobRepo(session).get(job_id)
+        if job is None:
+            await websocket.send_json(
+                {"type": "error", "message": f"job {job_id} not found"}
+            )
+            await websocket.close(code=4404)
+            return
+        snapshot = JobEvent(
+            job_id=job_id,
+            status=job.status,
+            metadata=dict(job.metadata_ or {}),
+            error=job.error,
+            started_at=_isoformat_or_none(job.started_at),
+            finished_at=_isoformat_or_none(job.finished_at),
+        )
+    await websocket.send_json({**snapshot.to_dict(), "type": "job.snapshot"})
+    is_terminal = snapshot.status in {"done", "failed"}
+
+    queue = await bus.subscribe(job_id)
+    try:
+        if is_terminal:
+            await websocket.close(code=1000)
+            return
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), timeout=WS_HEARTBEAT_SECONDS)
+            except asyncio.TimeoutError:
+                await websocket.send_json({"type": "heartbeat"})
+                continue
+            await websocket.send_json(event.to_dict())
+            if event.status in {"done", "failed"}:
+                break
+    except WebSocketDisconnect:
+        pass
+    finally:
+        await bus.unsubscribe(job_id, queue)
+        try:
+            await websocket.close()
+        except RuntimeError:
+            pass
