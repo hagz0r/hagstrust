@@ -89,8 +89,15 @@ class FeatureSpec:
                 value = 0.0
             if isinstance(value, bool):
                 vector.append(1.0 if value else 0.0)
+                continue
+            numeric = float(value)
+            lower = field_def.lower_bound
+            upper = field_def.upper_bound
+            if lower is not None and upper is not None and upper > lower:
+                normalized = (numeric - lower) / (upper - lower)
+                vector.append(max(0.0, min(1.0, normalized)))
             else:
-                vector.append(float(value))
+                vector.append(numeric)
         return vector
 
 

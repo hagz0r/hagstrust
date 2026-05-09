@@ -167,6 +167,7 @@ class CS2Adapter:
             kills=parsed.kills,
             shots=parsed.shots,
             ticks=parsed.ticks,
+            damages=parsed.damages,
         )
         completeness_score = self._completeness_score(events)
         return CanonicalMatchBundle(
@@ -208,9 +209,18 @@ class CS2Adapter:
                 deaths_by_target[event.target_external_user_id] += 1
 
         feature_sets: list[FeatureSet] = []
-        participant_ids = {
-            participant.external_user_id for participant in bundle.participants
-        } | set(events_by_actor) | set(deaths_by_target)
+        combat_actor_ids = {
+            event.actor_external_user_id
+            for event in bundle.events
+            if event.event_type
+            in {CanonicalEventType.KILL, CanonicalEventType.WEAPON_FIRE}
+            and event.actor_external_user_id
+        }
+        participant_ids = (
+            {participant.external_user_id for participant in bundle.participants}
+            | combat_actor_ids
+            | set(deaths_by_target)
+        )
 
         for external_user_id in sorted(participant_ids):
             actor_events = events_by_actor.get(external_user_id, [])
@@ -230,6 +240,11 @@ class CS2Adapter:
                 for event in actor_events
                 if event.event_type == CanonicalEventType.POSITION_SAMPLE
             ]
+            damages_dealt = [
+                event
+                for event in actor_events
+                if event.event_type == CanonicalEventType.DAMAGE
+            ]
             values = {
                 "combat.kills_per_round": _safe_ratio(len(kills), total_rounds),
                 "combat.deaths_per_round": _safe_ratio(
@@ -240,7 +255,9 @@ class CS2Adapter:
                     len(kills),
                 ),
                 "combat.shots_per_round": _safe_ratio(len(shots), total_rounds),
-                "combat.estimated_hit_rate": 0.0,
+                "combat.estimated_hit_rate": min(
+                    _safe_ratio(len(damages_dealt), len(shots)), 1.0
+                ),
                 **self._weapon_features(shots),
                 **self._aim_features(view_samples, total_rounds),
                 **self._movement_features(position_samples),
@@ -270,6 +287,7 @@ class CS2Adapter:
             raise ValueError("at least one feature set is required")
         first = features[0]
         values = self._average_feature_values(features, CS2_FEATURE_SPEC_V1.ordered_names)
+        values["consistency.match_to_match_variance"] = self._match_to_match_variance(features)
         vector = tuple(CS2_FEATURE_SPEC_V1.vectorize(values))
         return FingerprintVector(
             tenant_id=first.tenant_id,
@@ -289,6 +307,7 @@ class CS2Adapter:
             raise ValueError("at least one feature set is required")
         first = features[0]
         values = self._average_feature_values(features, CS2_FEATURE_SPEC_V1.ordered_names)
+        values["consistency.match_to_match_variance"] = self._match_to_match_variance(features)
         universal_values = {
             "raw_mechanics": _clamp01(
                 values["combat.headshot_rate"] * 0.35
@@ -384,10 +403,12 @@ class CS2Adapter:
         kills: pd.DataFrame,
         shots: pd.DataFrame,
         ticks: pd.DataFrame,
+        damages: pd.DataFrame,
     ) -> list[CanonicalEvent]:
         events: list[CanonicalEvent] = []
         events.extend(self._kill_events(artifact, tickrate, kills))
         events.extend(self._shot_events(artifact, tickrate, shots))
+        events.extend(self._damage_events(artifact, tickrate, damages))
         events.extend(self._tick_events(artifact, tickrate, ticks))
         return events
 
@@ -418,6 +439,39 @@ class CS2Adapter:
                     weapon=_value(row, ["weapon", "weapon_name", "weaponName"]),
                     metadata={
                         "is_headshot": bool(_value(row, ["is_headshot", "headshot"]))
+                    },
+                )
+            )
+        return events
+
+    def _damage_events(
+        self, artifact: RawArtifact, tickrate: int, damages: pd.DataFrame
+    ) -> list[CanonicalEvent]:
+        if damages.empty:
+            return []
+        events: list[CanonicalEvent] = []
+        for _, row in damages.iterrows():
+            tick = _int_value(_value(row, ["tick"]))
+            events.append(
+                CanonicalEvent(
+                    tenant_id=artifact.tenant_id,
+                    game_key=artifact.game_key,
+                    platform_key=artifact.platform_key,
+                    match_external_id=artifact.match_external_id,
+                    event_type=CanonicalEventType.DAMAGE,
+                    round_or_phase=str(_value(row, ["round_num", "roundNum", "round"])),
+                    timestamp_ms=_timestamp_ms_from_tick(tick, tickrate),
+                    tick=tick,
+                    actor_external_user_id=_clean_id(
+                        _value(row, ["attacker_steamid", "attacker_name"])
+                    ),
+                    target_external_user_id=_clean_id(
+                        _value(row, ["victim_steamid", "victim_name"])
+                    ),
+                    weapon=_value(row, ["weapon", "weapon_name", "weaponName"]),
+                    value=_numeric(_value(row, ["dmg_health", "dmg_health_real"])),
+                    metadata={
+                        "hitgroup": _value(row, ["hitgroup"]),
                     },
                 )
             )
@@ -635,6 +689,26 @@ class CS2Adapter:
             ]
             values[name] = self._mean(numbers)
         return values
+
+    def _match_to_match_variance(self, features: list[FeatureSet]) -> float:
+        if len(features) < 2:
+            return 0.0
+        normalized_stds: list[float] = []
+        for field_def in CS2_FEATURE_SPEC_V1.fields:
+            if field_def.name == "consistency.match_to_match_variance":
+                continue
+            if field_def.lower_bound is None or field_def.upper_bound is None:
+                continue
+            scale = field_def.upper_bound - field_def.lower_bound
+            if scale <= 0:
+                continue
+            per_match = [
+                float(feature.values.get(field_def.name, 0.0)) for feature in features
+            ]
+            normalized_stds.append(min(self._std(per_match) / scale, 1.0))
+        if not normalized_stds:
+            return 0.0
+        return self._mean(normalized_stds)
 
     def _mean(self, values: Any) -> float:
         numbers = [float(value) for value in values if value is not None]

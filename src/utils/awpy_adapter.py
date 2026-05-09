@@ -14,6 +14,7 @@ class ParsedDemo:
     kills: pd.DataFrame
     shots: pd.DataFrame
     ticks: pd.DataFrame
+    damages: pd.DataFrame
 
 
 def _to_pandas(value: Any) -> pd.DataFrame:
@@ -28,6 +29,51 @@ def _to_pandas(value: Any) -> pd.DataFrame:
     if isinstance(value, dict):
         return pd.DataFrame(value)
     return pd.DataFrame()
+
+
+def _build_name_to_steamid(*frames: tuple[pd.DataFrame, list[tuple[str, str]]]) -> dict[str, int]:
+    """Collect authoritative name→steamid pairs from frames where steamid is int.
+
+    awpy v2 returns damages.attacker_steamid as float64 which loses precision
+    on 17-digit steamid64 values. ticks/kills/shots return int64 — use those.
+    """
+    mapping: dict[str, int] = {}
+    for frame, columns in frames:
+        if frame.empty:
+            continue
+        for name_col, steamid_col in columns:
+            if name_col not in frame.columns or steamid_col not in frame.columns:
+                continue
+            if not pd.api.types.is_integer_dtype(frame[steamid_col]):
+                continue
+            for name, steamid in zip(frame[name_col], frame[steamid_col]):
+                if pd.isna(name) or pd.isna(steamid):
+                    continue
+                mapping[str(name)] = int(steamid)
+    return mapping
+
+
+def _repair_steamid_columns(
+    frame: pd.DataFrame,
+    name_to_steamid: dict[str, int],
+    column_pairs: list[tuple[str, str]],
+) -> pd.DataFrame:
+    """Replace lossy float64 steamid columns with str-form steamids looked up by name.
+
+    pandas upcasts mixed int/float columns back to float64 (losing precision again),
+    but object-dtype string columns stay safe. We always overwrite the steamid column
+    when a corresponding name column exists — even if it was already int — so the
+    output dtype is consistent.
+    """
+    if frame.empty or not name_to_steamid:
+        return frame
+    repaired = frame.copy()
+    name_to_str = {name: str(steamid) for name, steamid in name_to_steamid.items()}
+    for name_col, steamid_col in column_pairs:
+        if name_col not in repaired.columns:
+            continue
+        repaired[steamid_col] = repaired[name_col].map(name_to_str)
+    return repaired
 
 
 def _parse_with_awpy_v2(
@@ -50,9 +96,44 @@ def _parse_with_awpy_v2(
     rounds = _to_pandas(getattr(demo, "rounds", None))
     kills = _to_pandas(getattr(demo, "kills", None))
     shots = _to_pandas(getattr(demo, "shots", None))
+    damages = _to_pandas(getattr(demo, "damages", None))
     ticks = _to_pandas(getattr(demo, "ticks", None)) if parse_ticks else pd.DataFrame()
     header = dict(getattr(demo, "header", {}) or {})
-    return ParsedDemo(header=header, rounds=rounds, kills=kills, shots=shots, ticks=ticks)
+
+    name_to_steamid = _build_name_to_steamid(
+        (kills, [("attacker_name", "attacker_steamid"), ("victim_name", "victim_steamid")]),
+        (shots, [("player_name", "player_steamid")]),
+        (ticks, [("name", "steamid")]),
+    )
+    kills = _repair_steamid_columns(
+        kills,
+        name_to_steamid,
+        [("attacker_name", "attacker_steamid"), ("victim_name", "victim_steamid")],
+    )
+    shots = _repair_steamid_columns(
+        shots,
+        name_to_steamid,
+        [("player_name", "player_steamid")],
+    )
+    ticks = _repair_steamid_columns(
+        ticks,
+        name_to_steamid,
+        [("name", "steamid")],
+    )
+    damages = _repair_steamid_columns(
+        damages,
+        name_to_steamid,
+        [("attacker_name", "attacker_steamid"), ("victim_name", "victim_steamid")],
+    )
+
+    return ParsedDemo(
+        header=header,
+        rounds=rounds,
+        kills=kills,
+        shots=shots,
+        ticks=ticks,
+        damages=damages,
+    )
 
 
 def _parse_with_awpy_v1(demo_path: Path) -> ParsedDemo:
@@ -66,6 +147,7 @@ def _parse_with_awpy_v1(demo_path: Path) -> ParsedDemo:
 
     kills_rows: list[dict[str, Any]] = []
     shots_rows: list[dict[str, Any]] = []
+    damages_rows: list[dict[str, Any]] = []
     for round_obj in rounds_raw:
         round_num = round_obj.get("roundNum")
         for kill in round_obj.get("kills", []):
@@ -76,6 +158,10 @@ def _parse_with_awpy_v1(demo_path: Path) -> ParsedDemo:
             row = dict(shot)
             row["round_num"] = round_num
             shots_rows.append(row)
+        for damage in round_obj.get("damages", []):
+            row = dict(damage)
+            row["round_num"] = round_num
+            damages_rows.append(row)
 
     header = {
         "map_name": payload.get("mapName") if isinstance(payload, dict) else None,
@@ -83,8 +169,16 @@ def _parse_with_awpy_v1(demo_path: Path) -> ParsedDemo:
     }
     kills = pd.DataFrame(kills_rows)
     shots = pd.DataFrame(shots_rows)
+    damages = pd.DataFrame(damages_rows)
     ticks = pd.DataFrame()
-    return ParsedDemo(header=header, rounds=rounds, kills=kills, shots=shots, ticks=ticks)
+    return ParsedDemo(
+        header=header,
+        rounds=rounds,
+        kills=kills,
+        shots=shots,
+        ticks=ticks,
+        damages=damages,
+    )
 
 
 def parse_demo_with_awpy(
