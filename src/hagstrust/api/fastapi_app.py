@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from hagstrust.api.services import (
     AdapterListingService,
     BatchPlanningService,
@@ -8,17 +10,45 @@ from hagstrust.api.services import (
     LinkedCandidateService,
 )
 
+_DEFAULT_DEV_ORIGINS = (
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+)
+
+
+def _resolve_cors_origins() -> list[str]:
+    raw = os.environ.get("HAGSTRUST_CORS_ORIGINS")
+    if raw is None:
+        return list(_DEFAULT_DEV_ORIGINS)
+    origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
+    return origins
+
 
 def create_app():
     try:
         from fastapi import FastAPI, HTTPException
+        from fastapi.middleware.cors import CORSMiddleware
     except ImportError as err:
         raise RuntimeError(
             "FastAPI is not installed. Add the API runtime dependency before "
             "serving hagstrust.api.fastapi_app:create_app."
         ) from err
 
-    app = FastAPI(title="Hagstrust Enterprise API")
+    from hagstrust.api.routes import jobs as jobs_routes
+    from hagstrust.api.routes import similarity as similarity_routes
+    from hagstrust.api.state import lifespan
+
+    app = FastAPI(title="Hagstrust Enterprise API", lifespan=lifespan)
+    app.include_router(jobs_routes.router)
+    app.include_router(similarity_routes.router)
+    cors_origins = _resolve_cors_origins()
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_methods=["GET", "POST", "OPTIONS"],
+            allow_headers=["*"],
+        )
     planning_service = BatchPlanningService()
     adapter_service = AdapterListingService(planning_service.adapter_registry)
     batch_status_service = BatchStatusService()
