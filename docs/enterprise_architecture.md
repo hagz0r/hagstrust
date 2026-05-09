@@ -52,16 +52,15 @@ Status: implemented in `src/hagstrust/ingestion` and `src/hagstrust/api`.
 
 ### Step 4: Storage and Workers
 
-Planned:
-
 - PostgreSQL schema for tenants, accounts, matches, features, and cases.
 - S3-compatible object storage layout for raw and canonical parquet.
 - Qdrant collections for game-specific and universal fingerprints.
-- Durable worker pipeline.
+- Durable worker pipeline contracts.
+
+Status: storage contracts are implemented in `src/hagstrust/storage`.
+The first Postgres DDL and local dependency stack are in `infra/`.
 
 ### Step 5: Similarity and Review
-
-Planned:
 
 - Qdrant nearest-neighbor search.
 - Same-game linked-account candidates.
@@ -69,15 +68,19 @@ Planned:
 - Evidence generation.
 - Optional customer feedback loop.
 
-### Step 6: Dashboard
+Status: vector index contracts are implemented in `src/hagstrust/vector`.
+Similarity scoring and vector-search candidate interpretation are implemented
+in `src/hagstrust/similarity`.
 
-Planned:
+### Step 6: Dashboard
 
 - Batch status page.
 - Account profile page.
 - Linked candidates page.
 - Cross-game rank-placement page.
 - Feedback and case review page.
+
+Status: a first React/Vite dashboard shell is implemented in `frontend/`.
 
 ## Parallel Agent Ownership
 
