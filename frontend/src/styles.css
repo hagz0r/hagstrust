@@ -76,14 +76,3 @@ button,
 input {
   font: inherit;
 }
-
-.chart-grid line {
-  stroke: hsl(var(--border));
-}
-
-.recharts-default-tooltip {
-  border-radius: 8px !important;
-  border: 1px solid hsl(var(--border)) !important;
-  background: hsl(var(--popover)) !important;
-  color: hsl(var(--popover-foreground)) !important;
-}

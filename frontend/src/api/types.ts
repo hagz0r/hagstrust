@@ -1,82 +1,145 @@
-export type MetricTone = "blue" | "green" | "amber" | "violet";
+export type BatchStatus =
+  | "created"
+  | "uploading"
+  | "queued"
+  | "processing"
+  | "completed"
+  | "failed";
 
-export type BatchStatus = "processing" | "completed" | "failed";
+export type FeedbackDecision =
+  | "confirmed_link"
+  | "false_positive"
+  | "ignored"
+  | "escalated";
 
-export type CandidateStatus = "review" | "high" | "low";
+export type FeedbackStatus = "accepted";
 
-export type AdapterHealthStatus = "healthy" | "degraded" | "offline";
-
-export type MetricSummary = {
-  label: string;
-  value: string;
-  tone: MetricTone;
-  detail?: string;
+export type AccountKeyInput = {
+  tenant_id: string;
+  game_key: string;
+  platform_key: string;
+  external_user_id: string;
 };
 
-export type Batch = {
-  id: string;
-  partner: string;
-  game: string;
-  artifacts: number;
-  players: number;
+export type ValidationIssue = {
+  path: string;
+  message: string;
+  severity: string;
+};
+
+export type WorkflowStep = {
+  stage: string;
+  state: string;
+  reason: string | null;
+};
+
+export type BatchPlanResponse = {
+  game_key: string;
+  platform_key: string;
+  batch_external_id: string;
+  runnable: boolean;
+  artifact_count: number;
+  steps: WorkflowStep[];
+  validation_errors: ValidationIssue[];
+  validation_warnings: ValidationIssue[];
+};
+
+export type BatchStatusResponse = {
+  batch_id: string;
+  tenant_id: string;
+  game_key: string;
+  platform_key: string;
+  batch_external_id: string;
   status: BatchStatus;
-  receivedAt: string;
+  artifact_count: number;
+  processed_artifact_count: number;
+  error_count: number;
+  errors: string[];
 };
 
-export type Candidate = {
-  source: string;
-  candidate: string;
-  sourceRank: string;
-  candidateRank: string;
-  game: string;
-  similarity: number;
-  confidence: number;
-  status: CandidateStatus;
-  evidence: string[];
+export type EvidenceItem = {
+  kind: string;
+  score: number;
+  description: string;
+  metadata: Record<string, unknown>;
 };
 
-export type RankPlacement = {
-  id: string;
-  sourceAccount: string;
-  sourceGame: string;
-  targetGame: string;
-  targetBucket: string;
-  confidence: number;
-  drivers: string[];
+export type LinkedCandidate = {
+  source_account: string;
+  candidate_account: string;
+  similarity_score: number;
+  link_confidence: number;
+  evidence: EvidenceItem[];
+  model_version: string;
+  metadata: Record<string, unknown>;
 };
 
-export type AdapterHealth = {
-  id: string;
-  name: string;
-  scope: string;
-  version: string;
-  queueDepth: number;
-  latencyMs: number;
-  health: AdapterHealthStatus;
-  lastSyncAt: string;
+export type LinkedCandidatesResponse = {
+  source_account: string;
+  candidates: LinkedCandidate[];
+  total_count: number;
+  model_version: string;
+  metadata: Record<string, unknown>;
 };
 
-export type ActivityPoint = {
-  day: string;
-  fingerprints: number;
-  candidates: number;
-  accounts: number;
-  feedback: number;
+export type AdapterCapabilities = {
+  supports_batch_artifacts: boolean;
+  supports_lazy_fetch: boolean;
+  supported_artifact_types: string[];
+  emits_canonical_events: boolean;
+  emits_universal_traits: boolean;
 };
 
-export type DashboardData = {
-  metrics: MetricSummary[];
-  activity: ActivityPoint[];
-  batches: Batch[];
-  candidates: Candidate[];
-  rankPlacements: RankPlacement[];
-  adapters: AdapterHealth[];
+export type Adapter = {
+  game_key: string;
+  adapter_version: string;
+  capabilities: AdapterCapabilities;
+  metadata: Record<string, unknown>;
 };
 
-export type HagstrustApiClient = {
-  getDashboard: () => Promise<DashboardData>;
-  getBatches: () => Promise<Batch[]>;
-  getCandidates: () => Promise<Candidate[]>;
-  getRankPlacements: () => Promise<RankPlacement[]>;
-  getAdapters: () => Promise<AdapterHealth[]>;
+export type AdapterListingResponse = {
+  adapters: Adapter[];
+  count: number;
+};
+
+export type FeedbackSubmitResponse = {
+  feedback_id: string;
+  status: FeedbackStatus;
+  decision: FeedbackDecision;
+  source_account: string;
+  candidate_account: string;
+  note: string | null;
+  metadata: Record<string, unknown>;
+};
+
+export type FeedbackSubmitRequest = {
+  source_account: AccountKeyInput;
+  candidate_account: AccountKeyInput;
+  decision: FeedbackDecision;
+  note?: string;
+  metadata?: Record<string, unknown>;
+};
+
+export type HealthResponse = { status: string };
+
+export type ApiClient = {
+  health(signal?: AbortSignal): Promise<HealthResponse>;
+  listAdapters(signal?: AbortSignal): Promise<AdapterListingResponse>;
+  getBatchStatus(
+    params: {
+      tenant_id: string;
+      batch_external_id: string;
+      game_key?: string;
+      platform_key?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<BatchStatusResponse>;
+  listLinkedCandidates(
+    params: AccountKeyInput & { limit?: number },
+    signal?: AbortSignal,
+  ): Promise<LinkedCandidatesResponse>;
+  submitFeedback(
+    payload: FeedbackSubmitRequest,
+    signal?: AbortSignal,
+  ): Promise<FeedbackSubmitResponse>;
 };

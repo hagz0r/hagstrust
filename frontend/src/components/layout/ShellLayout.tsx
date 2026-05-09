@@ -1,117 +1,200 @@
 import type { ReactNode } from "react";
-import {
-  Activity,
-  BarChart3,
-  ChevronDown,
-  ChevronsUpDown,
-  FileCheck2,
-  GitCompare,
-  Home,
-  Layers3,
-  Moon,
-  Search,
-  ShieldAlert,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { GitCompare, Layers3, PackageSearch, ShieldCheck } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
+import type { ViewId } from "@/lib/hashRoute";
+import { apiBaseUrl } from "@/api/client";
+
+type NavItem = {
+  id: ViewId;
+  label: string;
+  description: string;
+  icon: typeof Layers3;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  {
+    id: "adapters",
+    label: "Adapters",
+    description: "Registered ingest adapters and capabilities",
+    icon: Layers3,
+  },
+  {
+    id: "batches",
+    label: "Batches",
+    description: "Inspect ingest workflow status by batch",
+    icon: PackageSearch,
+  },
+  {
+    id: "candidates",
+    label: "Linked Candidates",
+    description: "Review similarity matches and submit feedback",
+    icon: GitCompare,
+  },
+];
+
+export type ConnectionStatus = "healthy" | "degraded" | "offline" | "checking";
 
 type ShellLayoutProps = {
   children: ReactNode;
+  view: ViewId;
+  onSelectView: (view: ViewId) => void;
+  connection: ConnectionStatus;
 };
 
-const navItems = [
-  { href: "#overview", label: "Statistics", icon: Activity, active: true },
-  { href: "#batches", label: "Batches", icon: FileCheck2 },
-  { href: "#candidates", label: "Candidates", icon: GitCompare },
-  { href: "#rank-placement", label: "Rank Placement", icon: BarChart3 },
-  { href: "#adapters", label: "Adapters", icon: Layers3 },
-  { href: "#partners", label: "Partners", icon: Users },
-];
+export function ShellLayout({
+  children,
+  view,
+  onSelectView,
+  connection,
+}: ShellLayoutProps) {
+  const active = NAV_ITEMS.find((item) => item.id === view) ?? NAV_ITEMS[0];
 
-export function ShellLayout({ children }: ShellLayoutProps) {
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[280px] border-r border-border bg-[#171311] lg:flex lg:flex-col">
-        <div className="flex h-16 items-center gap-3 px-4">
-          <div className="grid size-9 place-items-center rounded-lg bg-blue-600 text-white">
-            <ShieldAlert size={20} />
+    <div className="min-h-screen bg-background text-foreground">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[260px] border-r border-border bg-card/40 lg:flex lg:flex-col">
+        <div className="flex h-16 items-center gap-3 border-b border-border px-5">
+          <div className="grid size-9 place-items-center rounded-md bg-foreground text-background">
+            <ShieldCheck size={18} />
           </div>
           <div className="min-w-0">
-            <strong className="block truncate text-sm font-semibold">Hagstrust Neo</strong>
-            <span className="text-xs text-muted-foreground">Enterprise Console</span>
+            <strong className="block truncate text-sm font-semibold">
+              Hagstrust
+            </strong>
+            <span className="text-xs text-muted-foreground">Operator Console</span>
           </div>
         </div>
 
-        <nav className="grid gap-1 px-3 py-4" aria-label="Primary">
-          <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Platform</p>
-          {navItems.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <a
-                className={cn(
-                  "flex h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                  item.active && "bg-muted text-foreground",
-                )}
-                href={item.href}
-                key={item.href}
-              >
-                <Icon size={18} />
-                {item.label}
-              </a>
-            );
-          })}
+        <nav aria-label="Primary" className="flex-1 px-3 py-4">
+          <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Workspace
+          </p>
+          <ul className="grid gap-1">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = item.id === view;
+              return (
+                <li key={item.id}>
+                  <button
+                    aria-current={isActive ? "page" : undefined}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors",
+                      "hover:bg-accent hover:text-accent-foreground",
+                      isActive && "bg-accent text-accent-foreground",
+                    )}
+                    onClick={() => onSelectView(item.id)}
+                    type="button"
+                  >
+                    <Icon size={16} />
+                    {item.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
-        <div className="mt-auto grid gap-3 border-t border-border p-4">
-          <div className="flex items-center gap-3">
-            <div className="grid size-9 place-items-center rounded-lg bg-blue-600 text-sm font-semibold text-white">
-              H
-            </div>
-            <div className="min-w-0 flex-1">
-              <strong className="block truncate text-sm">Hagstrust Admin</strong>
-              <span className="text-xs text-emerald-400">Network operator</span>
-            </div>
-            <ChevronsUpDown size={16} className="text-muted-foreground" />
-          </div>
-          <Button className="justify-start" size="sm" variant="ghost">
-            <Moon size={16} />
-            Dark theme
-          </Button>
+        <div className="border-t border-border p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            API endpoint
+          </p>
+          <code className="mt-2 block break-all rounded-md bg-muted px-2 py-1.5 text-[11px] text-foreground">
+            {apiBaseUrl}
+          </code>
+          <ConnectionBadge status={connection} className="mt-3" />
         </div>
       </aside>
 
-      <section className="min-h-screen lg:pl-[280px]">
-        <header className="sticky top-0 z-10 border-b border-border bg-background/95 px-5 py-4 backdrop-blur">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-center gap-3 text-sm">
-              <Button className="lg:hidden" size="icon" variant="ghost">
-                <SlidersHorizontal />
-              </Button>
-              <Home size={16} className="text-muted-foreground" />
-              <span className="text-muted-foreground">Enterprise Console</span>
-              <ChevronDown size={14} className="text-muted-foreground" />
-              <span className="font-medium">Statistics</span>
+      <div className="min-h-screen lg:pl-[260px]">
+        <header className="sticky top-0 z-10 border-b border-border bg-background/85 backdrop-blur">
+          <div className="flex flex-col gap-3 px-6 py-5 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {active.label}
+              </p>
+              <h1 className="mt-1 text-xl font-semibold tracking-tight">
+                {active.description}
+              </h1>
             </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <label className="relative w-full sm:w-[360px]">
-                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  className="pl-9"
-                  placeholder="Search account, batch, or partner"
-                />
-              </label>
-              <Button variant="secondary">Export review queue</Button>
-            </div>
+            <MobileNav onSelect={onSelectView} view={view} />
           </div>
+          <Separator />
         </header>
 
-        <div className="grid gap-6 p-5 xl:p-6">{children}</div>
-      </section>
-    </main>
+        <main className="grid gap-6 p-6">{children}</main>
+      </div>
+    </div>
+  );
+}
+
+function ConnectionBadge({
+  status,
+  className,
+}: {
+  status: ConnectionStatus;
+  className?: string;
+}) {
+  const variant =
+    status === "healthy"
+      ? "success"
+      : status === "degraded"
+        ? "warning"
+        : status === "offline"
+          ? "destructive"
+          : "muted";
+  const label =
+    status === "healthy"
+      ? "Connected"
+      : status === "degraded"
+        ? "Degraded"
+        : status === "offline"
+          ? "Offline"
+          : "Checking";
+  return (
+    <Badge className={cn("gap-1.5", className)} variant={variant}>
+      <span
+        className={cn(
+          "size-1.5 rounded-full",
+          status === "healthy" && "bg-emerald-400",
+          status === "degraded" && "bg-amber-400",
+          status === "offline" && "bg-red-400",
+          status === "checking" && "bg-muted-foreground",
+        )}
+      />
+      {label}
+    </Badge>
+  );
+}
+
+function MobileNav({
+  view,
+  onSelect,
+}: {
+  view: ViewId;
+  onSelect: (view: ViewId) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1 rounded-md border border-border bg-card p-1 lg:hidden">
+      {NAV_ITEMS.map((item) => {
+        const isActive = item.id === view;
+        return (
+          <button
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              "rounded-sm px-3 py-1.5 text-xs font-medium",
+              isActive
+                ? "bg-accent text-accent-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            key={item.id}
+            onClick={() => onSelect(item.id)}
+            type="button"
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
