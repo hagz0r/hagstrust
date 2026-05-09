@@ -14,6 +14,13 @@ BatchStatus = Literal[
     "completed",
     "failed",
 ]
+FeedbackDecision = Literal[
+    "confirmed_link",
+    "false_positive",
+    "ignored",
+    "escalated",
+]
+FeedbackStatus = Literal["accepted"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +142,24 @@ class LinkedAccountCandidateResponse:
 
 
 @dataclass(frozen=True, slots=True)
+class LinkedCandidatesResponse:
+    source_account: AccountKey
+    candidates: tuple[LinkedAccountCandidateResponse, ...]
+    total_count: int
+    model_version: str
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "source_account": self.source_account.stable_key(),
+            "candidates": [candidate.to_dict() for candidate in self.candidates],
+            "total_count": self.total_count,
+            "model_version": self.model_version,
+            "metadata": self.metadata,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class RankPlacementResponse:
     account: AccountKey
     target_game_key: str
@@ -153,4 +178,71 @@ class RankPlacementResponse:
             "evidence": [item.to_dict() for item in self.evidence],
             "model_version": self.model_version,
             "metadata": self.metadata,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class FeedbackSubmitResponse:
+    feedback_id: str
+    status: FeedbackStatus
+    decision: FeedbackDecision
+    source_account: AccountKey
+    candidate_account: AccountKey
+    note: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "feedback_id": self.feedback_id,
+            "status": self.status,
+            "decision": self.decision,
+            "source_account": self.source_account.stable_key(),
+            "candidate_account": self.candidate_account.stable_key(),
+            "note": self.note,
+            "metadata": self.metadata,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AdapterCapabilitiesResponse:
+    supports_batch_artifacts: bool
+    supports_lazy_fetch: bool
+    supported_artifact_types: tuple[str, ...]
+    emits_canonical_events: bool
+    emits_universal_traits: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "supports_batch_artifacts": self.supports_batch_artifacts,
+            "supports_lazy_fetch": self.supports_lazy_fetch,
+            "supported_artifact_types": list(self.supported_artifact_types),
+            "emits_canonical_events": self.emits_canonical_events,
+            "emits_universal_traits": self.emits_universal_traits,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AdapterResponse:
+    game_key: str
+    adapter_version: str
+    capabilities: AdapterCapabilitiesResponse
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "game_key": self.game_key,
+            "adapter_version": self.adapter_version,
+            "capabilities": self.capabilities.to_dict(),
+            "metadata": self.metadata,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class AdapterListingResponse:
+    adapters: tuple[AdapterResponse, ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "adapters": [adapter.to_dict() for adapter in self.adapters],
+            "count": len(self.adapters),
         }
