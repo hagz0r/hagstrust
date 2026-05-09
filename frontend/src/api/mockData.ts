@@ -2,10 +2,27 @@ import type { DashboardData } from "./types";
 
 export const mockDashboardData = {
   metrics: [
-    { label: "Artifacts processed", value: "58.7k", tone: "blue" },
-    { label: "Players fingerprinted", value: "239.9k", tone: "green" },
-    { label: "High-confidence links", value: "418", tone: "amber" },
-    { label: "Feedback precision", value: "86.4%", tone: "violet" },
+    { label: "Artifacts processed", value: "58.7k", tone: "blue", detail: "Last 7 days" },
+    { label: "Players fingerprinted", value: "239.9k", tone: "green", detail: "Global opt-in network" },
+    { label: "High-confidence links", value: "418", tone: "amber", detail: "Awaiting review" },
+    { label: "Feedback precision", value: "86.4%", tone: "violet", detail: "Confirmed by partners" },
+  ],
+  activity: [
+    { day: "11 Apr", fingerprints: 6420, candidates: 88, accounts: 7240, feedback: 24 },
+    { day: "13 Apr", fingerprints: 6810, candidates: 114, accounts: 7605, feedback: 31 },
+    { day: "15 Apr", fingerprints: 6620, candidates: 105, accounts: 7518, feedback: 27 },
+    { day: "17 Apr", fingerprints: 7034, candidates: 142, accounts: 8160, feedback: 38 },
+    { day: "19 Apr", fingerprints: 8280, candidates: 136, accounts: 9212, feedback: 36 },
+    { day: "21 Apr", fingerprints: 8840, candidates: 518, accounts: 10680, feedback: 82 },
+    { day: "23 Apr", fingerprints: 9020, candidates: 324, accounts: 10940, feedback: 72 },
+    { day: "25 Apr", fingerprints: 9480, candidates: 264, accounts: 11570, feedback: 66 },
+    { day: "27 Apr", fingerprints: 10020, candidates: 296, accounts: 12340, feedback: 70 },
+    { day: "29 Apr", fingerprints: 10380, candidates: 242, accounts: 13110, feedback: 61 },
+    { day: "1 May", fingerprints: 10920, candidates: 524, accounts: 13780, feedback: 88 },
+    { day: "3 May", fingerprints: 11120, candidates: 334, accounts: 14140, feedback: 76 },
+    { day: "5 May", fingerprints: 11340, candidates: 286, accounts: 14620, feedback: 69 },
+    { day: "7 May", fingerprints: 11840, candidates: 238, accounts: 14930, feedback: 58 },
+    { day: "9 May", fingerprints: 9610, candidates: 196, accounts: 12100, feedback: 46 },
   ],
   batches: [
     {

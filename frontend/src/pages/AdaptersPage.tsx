@@ -3,6 +3,7 @@ import type { AdapterHealth } from "../api/types";
 import { DataTable, type DataTableColumn } from "../components/ui/DataTable";
 import { Panel } from "../components/ui/Panel";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 type AdaptersPageProps = {
   adapters: AdapterHealth[];
@@ -37,20 +38,20 @@ export function AdaptersPage({ adapters, isLoading, error }: AdaptersPageProps) 
         isLoading={isLoading}
         loadingLabel="Loading adapters"
         renderRow={(adapter) => (
-          <tr>
-            <td>
-              <strong>{adapter.name}</strong>
-              <span>{adapter.id}</span>
-            </td>
-            <td>{adapter.scope}</td>
-            <td>{adapter.version}</td>
-            <td>{adapter.queueDepth.toLocaleString()}</td>
-            <td>{adapter.latencyMs > 0 ? `${adapter.latencyMs} ms` : "n/a"}</td>
-            <td>
+          <TableRow>
+            <TableCell>
+              <strong className="block font-medium">{adapter.name}</strong>
+              <span className="text-xs text-muted-foreground">{adapter.id}</span>
+            </TableCell>
+            <TableCell>{adapter.scope}</TableCell>
+            <TableCell>{adapter.version}</TableCell>
+            <TableCell>{adapter.queueDepth.toLocaleString()}</TableCell>
+            <TableCell>{adapter.latencyMs > 0 ? `${adapter.latencyMs} ms` : "n/a"}</TableCell>
+            <TableCell>
               <StatusBadge status={adapter.health} />
-            </td>
-            <td>{adapter.lastSyncAt}</td>
-          </tr>
+            </TableCell>
+            <TableCell>{adapter.lastSyncAt}</TableCell>
+          </TableRow>
         )}
         rows={adapters}
       />

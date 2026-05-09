@@ -10,6 +10,7 @@ export type MetricSummary = {
   label: string;
   value: string;
   tone: MetricTone;
+  detail?: string;
 };
 
 export type Batch = {
@@ -55,8 +56,17 @@ export type AdapterHealth = {
   lastSyncAt: string;
 };
 
+export type ActivityPoint = {
+  day: string;
+  fingerprints: number;
+  candidates: number;
+  accounts: number;
+  feedback: number;
+};
+
 export type DashboardData = {
   metrics: MetricSummary[];
+  activity: ActivityPoint[];
   batches: Batch[];
   candidates: Candidate[];
   rankPlacements: RankPlacement[];

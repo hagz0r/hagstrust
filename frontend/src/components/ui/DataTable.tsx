@@ -1,4 +1,12 @@
 import { Fragment, type ReactNode } from "react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export type DataTableColumn = {
   key: string;
@@ -32,18 +40,17 @@ export function DataTable<T>({
   const colSpan = columns.length;
 
   return (
-    <div className="table-wrap">
-      <table>
-        <thead>
-          <tr>
+    <Table>
+        <TableHeader>
+          <TableRow>
             {columns.map((column) => (
-              <th className={column.className} key={column.key}>
+              <TableHead className={column.className} key={column.key}>
                 {column.label}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {isLoading ? (
             <LoadingRows colSpan={colSpan} label={loadingLabel} />
           ) : error ? (
@@ -65,9 +72,8 @@ export function DataTable<T>({
               <Fragment key={getRowKey(row)}>{renderRow(row)}</Fragment>
             ))
           )}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
   );
 }
 
@@ -75,12 +81,12 @@ function LoadingRows({ colSpan, label }: { colSpan: number; label: string }) {
   return (
     <>
       {Array.from({ length: 3 }, (_, index) => (
-        <tr className="table-placeholder" key={index}>
-          <td colSpan={colSpan}>
-            <span className="skeleton-line" />
+        <TableRow key={index}>
+          <TableCell colSpan={colSpan}>
+            <span className="block h-3 w-full max-w-72 animate-pulse rounded-full bg-muted" />
             {index === 0 ? <span className="sr-only">{label}</span> : null}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       ))}
     </>
   );
@@ -98,13 +104,15 @@ function TableStateRow({
   tone: "empty" | "error";
 }) {
   return (
-    <tr className={`table-state table-state-${tone}`}>
-      <td colSpan={colSpan}>
-        <div>
-          <strong>{title}</strong>
-          {detail ? <span>{detail}</span> : null}
+    <TableRow>
+      <TableCell colSpan={colSpan}>
+        <div className="grid gap-1 py-8">
+          <strong className={tone === "error" ? "text-destructive" : undefined}>
+            {title}
+          </strong>
+          {detail ? <span className="text-muted-foreground">{detail}</span> : null}
         </div>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

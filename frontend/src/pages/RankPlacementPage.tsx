@@ -23,39 +23,42 @@ export function RankPlacementPage({
     >
       {isLoading ? (
         <div className="rank-box">
-          <span className="skeleton-line short" />
-          <strong className="skeleton-line metric-value" />
-          <div className="bar">
-            <span style={{ width: "48%" }} />
+          <span className="h-3 w-24 animate-pulse rounded-full bg-muted" />
+          <strong className="h-8 w-44 animate-pulse rounded-full bg-muted" />
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <span className="block h-full bg-primary" style={{ width: "48%" }} />
           </div>
-          <p className="skeleton-line" />
+          <p className="h-3 w-full animate-pulse rounded-full bg-muted" />
         </div>
       ) : error ? (
-        <div className="state-copy state-copy-error">
+        <div className="grid gap-1 text-sm text-muted-foreground">
           <strong>Placement unavailable</strong>
           <span>{error}</span>
         </div>
       ) : placements.length === 0 ? (
-        <div className="state-copy">
+        <div className="grid gap-1 text-sm text-muted-foreground">
           <strong>No placement signal</strong>
           <span>Placement summaries will appear after calibrated scoring runs.</span>
         </div>
       ) : (
-        <div className="rank-list">
+        <div className="grid gap-5">
           {placements.map((placement) => (
-            <article className="rank-box" key={placement.id}>
-              <span>
+            <article className="grid gap-3" key={placement.id}>
+              <span className="text-xs font-semibold uppercase text-muted-foreground">
                 {placement.sourceGame} to {placement.targetGame}
               </span>
-              <strong>{placement.targetBucket}</strong>
-              <div className="bar">
-                <span style={{ width: `${Math.round(placement.confidence * 100)}%` }} />
+              <strong className="text-2xl">{placement.targetBucket}</strong>
+              <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <span
+                  className="block h-full bg-emerald-500"
+                  style={{ width: `${Math.round(placement.confidence * 100)}%` }}
+                />
               </div>
-              <p>
+              <p className="text-sm text-muted-foreground">
                 Confidence {placement.confidence.toFixed(2)} from universal FPS traits
                 and opted-in network data.
               </p>
-              <ul className="rank-drivers">
+              <ul className="list-disc pl-4 text-xs leading-5 text-muted-foreground">
                 {placement.drivers.map((driver) => (
                   <li key={driver}>{driver}</li>
                 ))}

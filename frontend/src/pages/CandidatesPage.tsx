@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn } from "../components/ui/DataTable";
 import { Panel } from "../components/ui/Panel";
 import { Score } from "../components/ui/Score";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 type CandidatesPageProps = {
   candidates: Candidate[];
@@ -41,33 +42,33 @@ export function CandidatesPage({
         isLoading={isLoading}
         loadingLabel="Loading candidates"
         renderRow={(candidate) => (
-          <tr>
-            <td>
-              <strong>{candidate.source}</strong>
-              <span>{candidate.sourceRank}</span>
-            </td>
-            <td>
-              <strong>{candidate.candidate}</strong>
-              <span>{candidate.candidateRank}</span>
-            </td>
-            <td>{candidate.game}</td>
-            <td>
-              <div className="score-row score-row-table">
+          <TableRow>
+            <TableCell>
+              <strong className="block font-medium">{candidate.source}</strong>
+              <span className="text-xs text-muted-foreground">{candidate.sourceRank}</span>
+            </TableCell>
+            <TableCell>
+              <strong className="block font-medium">{candidate.candidate}</strong>
+              <span className="text-xs text-muted-foreground">{candidate.candidateRank}</span>
+            </TableCell>
+            <TableCell>{candidate.game}</TableCell>
+            <TableCell>
+              <div className="flex min-w-52 flex-wrap gap-2">
                 <Score label="Similarity" value={candidate.similarity} />
                 <Score label="Confidence" value={candidate.confidence} />
               </div>
-            </td>
-            <td>
+            </TableCell>
+            <TableCell>
               <StatusBadge status={candidate.status} />
-            </td>
-            <td>
-              <ul className="evidence table-evidence">
+            </TableCell>
+            <TableCell>
+              <ul className="max-w-96 list-disc pl-4 text-xs leading-5 text-muted-foreground">
                 {candidate.evidence.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         )}
         rows={candidates}
       />

@@ -3,6 +3,7 @@ import type { Batch } from "../api/types";
 import { DataTable, type DataTableColumn } from "../components/ui/DataTable";
 import { Panel } from "../components/ui/Panel";
 import { StatusBadge } from "../components/ui/StatusBadge";
+import { TableCell, TableRow } from "@/components/ui/table";
 
 type BatchesPageProps = {
   batches: Batch[];
@@ -36,19 +37,19 @@ export function BatchesPage({ batches, isLoading, error }: BatchesPageProps) {
         isLoading={isLoading}
         loadingLabel="Loading batches"
         renderRow={(batch) => (
-          <tr>
-            <td>
-              <strong>{batch.id}</strong>
-              <span>{batch.receivedAt}</span>
-            </td>
-            <td>{batch.partner}</td>
-            <td>{batch.game}</td>
-            <td>{batch.artifacts.toLocaleString()}</td>
-            <td>{batch.players.toLocaleString()}</td>
-            <td>
+          <TableRow>
+            <TableCell>
+              <strong className="block font-medium">{batch.id}</strong>
+              <span className="text-xs text-muted-foreground">{batch.receivedAt}</span>
+            </TableCell>
+            <TableCell>{batch.partner}</TableCell>
+            <TableCell>{batch.game}</TableCell>
+            <TableCell>{batch.artifacts.toLocaleString()}</TableCell>
+            <TableCell>{batch.players.toLocaleString()}</TableCell>
+            <TableCell>
               <StatusBadge status={batch.status} />
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         )}
         rows={batches}
       />
