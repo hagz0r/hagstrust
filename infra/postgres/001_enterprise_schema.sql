@@ -219,6 +219,10 @@ CREATE INDEX IF NOT EXISTS matches_external_lookup_idx
 CREATE INDEX IF NOT EXISTS feature_sets_account_version_idx
   ON feature_sets (account_id, feature_version, scope);
 
+CREATE UNIQUE INDEX IF NOT EXISTS feature_sets_account_scope_null_match_uidx
+  ON feature_sets (account_id, feature_version, scope)
+  WHERE match_id IS NULL;
+
 CREATE INDEX IF NOT EXISTS fingerprints_collection_idx
   ON fingerprints (qdrant_collection, feature_version);
 
