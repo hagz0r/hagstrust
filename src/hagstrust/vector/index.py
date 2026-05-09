@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -78,3 +79,53 @@ def vector_point_from_fingerprint(fingerprint: FingerprintVector) -> VectorPoint
             **fingerprint.metadata,
         },
     )
+
+
+def ensure_fingerprint_collection(
+    index: VectorIndex,
+    fingerprint: FingerprintVector,
+) -> str:
+    collection_name = collection_name_for_fingerprint(fingerprint)
+    index.ensure_collection(collection_name, len(fingerprint.vector))
+    return collection_name
+
+
+def upsert_fingerprints(
+    index: VectorIndex,
+    fingerprints: Iterable[FingerprintVector],
+) -> dict[str, int]:
+    grouped_points: dict[str, list[VectorPoint]] = {}
+    vector_sizes: dict[str, int] = {}
+
+    for fingerprint in fingerprints:
+        collection_name = collection_name_for_fingerprint(fingerprint)
+        vector_size = len(fingerprint.vector)
+        existing_size = vector_sizes.get(collection_name)
+        if existing_size is not None and existing_size != vector_size:
+            raise ValueError(
+                f"collection '{collection_name}' has mixed vector sizes: "
+                f"{existing_size} and {vector_size}"
+            )
+        vector_sizes[collection_name] = vector_size
+        grouped_points.setdefault(collection_name, []).append(
+            vector_point_from_fingerprint(fingerprint)
+        )
+
+    for collection_name, points in grouped_points.items():
+        index.ensure_collection(collection_name, vector_sizes[collection_name])
+        index.upsert(collection_name, points)
+
+    return {
+        collection_name: len(points)
+        for collection_name, points in grouped_points.items()
+    }
+
+
+def search_similar_fingerprints(
+    index: VectorIndex,
+    fingerprint: FingerprintVector,
+    limit: int,
+    filters: dict[str, Any] | None = None,
+) -> list[VectorSearchResult]:
+    collection_name = ensure_fingerprint_collection(index, fingerprint)
+    return index.search(collection_name, fingerprint.vector, limit, filters)
