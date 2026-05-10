@@ -3,13 +3,13 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Mapping
 
 import pandas as pd
 
 from hagstrust.adapters.base import AdapterCapabilities, RawArtifact
 from hagstrust.adapters.cs2.features import (
-    CS2_FEATURE_SPEC_V1,
+    CS2_FEATURE_SPEC_V2,
     PISTOL_WEAPON_HINTS,
     RIFLE_WEAPON_HINTS,
     SNIPER_WEAPON_HINTS,
@@ -115,11 +115,41 @@ def _clamp01(value: float) -> float:
     return max(0.0, min(1.0, value))
 
 
+def _normalize_side(value: Any) -> str | None:
+    if value is None:
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    text = str(value).strip().lower()
+    if not text:
+        return None
+    if text in {"ct", "counter-terrorist", "counter_terrorist", "counterterrorist"}:
+        return "ct"
+    if text in {"t", "terrorist"}:
+        return "t"
+    return None
+
+
+def _euclidean(
+    a: tuple[float | None, float | None, float | None],
+    b: tuple[float | None, float | None, float | None],
+) -> float | None:
+    if any(v is None for v in a) or any(v is None for v in b):
+        return None
+    dx = float(a[0]) - float(b[0])  # type: ignore[arg-type]
+    dy = float(a[1]) - float(b[1])  # type: ignore[arg-type]
+    dz = float(a[2]) - float(b[2])  # type: ignore[arg-type]
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
 @dataclass(slots=True)
 class CS2Adapter:
     adapter_version: str = "cs2_adapter.v1"
     game_key: str = "cs2"
-    feature_version: str = CS2_FEATURE_SPEC_V1.feature_version
+    feature_version: str = CS2_FEATURE_SPEC_V2.feature_version
     capabilities: AdapterCapabilities = AdapterCapabilities(
         supports_batch_artifacts=True,
         supports_lazy_fetch=False,
@@ -211,6 +241,59 @@ class CS2Adapter:
             ):
                 deaths_by_target[event.target_external_user_id] += 1
 
+        all_kill_events = [
+            event for event in bundle.events if event.event_type == CanonicalEventType.KILL
+        ]
+        all_kill_events.sort(key=lambda e: (e.tick or 0))
+        first_kill_tick_by_round: dict[str, int] = {}
+        for kill in all_kill_events:
+            key = kill.round_or_phase or "unknown"
+            if key not in first_kill_tick_by_round and kill.tick is not None:
+                first_kill_tick_by_round[key] = kill.tick
+
+        # Side membership per player: pick the side a player spent the most time on.
+        # CS2 swaps sides at half so a player has both ct and t events; we keep the
+        # full mapping per side via _player_side_counts so deaths-by-target can be
+        # split correctly.
+        player_side_event_counts: dict[str, dict[str, int]] = defaultdict(
+            lambda: {"ct": 0, "t": 0}
+        )
+        for event in bundle.events:
+            if event.side not in {"ct", "t"}:
+                continue
+            if event.actor_external_user_id:
+                player_side_event_counts[event.actor_external_user_id][event.side] += 1
+
+        team_by_player = {
+            participant.external_user_id: participant.team
+            for participant in bundle.participants
+            if participant.team
+        }
+
+        all_position_samples = [
+            event
+            for event in bundle.events
+            if event.event_type == CanonicalEventType.POSITION_SAMPLE
+        ]
+        positions_by_tick: dict[int, list[tuple[str, float, float, float]]] = defaultdict(list)
+        for event in all_position_samples:
+            if (
+                event.tick is None
+                or event.x is None
+                or event.y is None
+                or event.z is None
+                or event.actor_external_user_id is None
+            ):
+                continue
+            positions_by_tick[event.tick].append(
+                (
+                    event.actor_external_user_id,
+                    float(event.x),
+                    float(event.y),
+                    float(event.z),
+                )
+            )
+
         feature_sets: list[FeatureSet] = []
         combat_actor_ids = {
             event.actor_external_user_id
@@ -248,25 +331,95 @@ class CS2Adapter:
                 for event in actor_events
                 if event.event_type == CanonicalEventType.DAMAGE
             ]
+
+            ct_kills = [k for k in kills if k.side == "ct"]
+            t_kills = [k for k in kills if k.side == "t"]
+            ct_shots = [s for s in shots if s.side == "ct"]
+            t_shots = [s for s in shots if s.side == "t"]
+            ct_positions = [p for p in position_samples if p.side == "ct"]
+            t_positions = [p for p in position_samples if p.side == "t"]
+
+            ct_deaths = sum(
+                1
+                for event in bundle.events
+                if event.event_type == CanonicalEventType.KILL
+                and event.target_external_user_id == external_user_id
+                and event.side == "t"  # killed by a T → I died on CT
+            )
+            t_deaths = sum(
+                1
+                for event in bundle.events
+                if event.event_type == CanonicalEventType.KILL
+                and event.target_external_user_id == external_user_id
+                and event.side == "ct"
+            )
+
+            # Half of the rounds are roughly each side (CS2 swaps mid-match).
+            half_rounds = max(total_rounds / 2.0, 1.0)
+
+            spatial = self._spatial_features(
+                position_samples,
+                positions_by_tick,
+                external_user_id,
+                team_by_player,
+                total_rounds,
+            )
+
+            avg_engagement_distance = self._avg_engagement_distance(kills)
+            first_blood_rate = (
+                sum(
+                    1
+                    for k in kills
+                    if k.tick is not None
+                    and first_kill_tick_by_round.get(k.round_or_phase or "unknown") == k.tick
+                )
+                / max(total_rounds, 1)
+            )
+            solo_kill_rate, trade_kill_rate = self._role_rates(
+                kills,
+                all_kill_events,
+                external_user_id,
+                team_by_player,
+            )
+
             values = {
-                "combat.kills_per_round": _safe_ratio(len(kills), total_rounds),
-                "combat.deaths_per_round": _safe_ratio(
-                    deaths_by_target[external_user_id], total_rounds
+                "combat.ct.kills_per_round": _safe_ratio(len(ct_kills), half_rounds),
+                "combat.t.kills_per_round": _safe_ratio(len(t_kills), half_rounds),
+                "combat.ct.deaths_per_round": _safe_ratio(ct_deaths, half_rounds),
+                "combat.t.deaths_per_round": _safe_ratio(t_deaths, half_rounds),
+                "combat.ct.headshot_rate": _safe_ratio(
+                    sum(1 for k in ct_kills if k.metadata.get("is_headshot") is True),
+                    len(ct_kills),
                 ),
-                "combat.headshot_rate": _safe_ratio(
-                    sum(1 for event in kills if event.metadata.get("is_headshot") is True),
-                    len(kills),
+                "combat.t.headshot_rate": _safe_ratio(
+                    sum(1 for k in t_kills if k.metadata.get("is_headshot") is True),
+                    len(t_kills),
                 ),
-                "combat.shots_per_round": _safe_ratio(len(shots), total_rounds),
+                "combat.ct.shots_per_round": _safe_ratio(len(ct_shots), half_rounds),
+                "combat.t.shots_per_round": _safe_ratio(len(t_shots), half_rounds),
                 "combat.estimated_hit_rate": min(
                     _safe_ratio(len(damages_dealt), len(shots)), 1.0
                 ),
-                **self._weapon_features(shots),
+                "combat.avg_engagement_distance": avg_engagement_distance,
+                "combat.first_blood_rate": first_blood_rate,
+                "combat.solo_kill_rate": solo_kill_rate,
+                "combat.trade_kill_rate": trade_kill_rate,
+                **self._weapon_features_split(ct_shots, t_shots),
                 **self._aim_features(view_samples, total_rounds),
                 **self._movement_features(position_samples),
-                "movement.stop_shoot_ratio": self._stop_shoot_ratio(shots, position_samples),
-                "tempo.first_engagement_timing": self._first_engagement_timing(shots),
-                "tempo.engagements_per_round": _safe_ratio(len(shots) + len(kills), total_rounds),
+                "movement.ct.stop_shoot_ratio": self._stop_shoot_ratio(ct_shots, ct_positions),
+                "movement.t.stop_shoot_ratio": self._stop_shoot_ratio(t_shots, t_positions),
+                "movement.position_radius": spatial["position_radius"],
+                "movement.distance_traveled_per_round": spatial["distance_traveled_per_round"],
+                "movement.avg_distance_to_teammates": spatial["avg_distance_to_teammates"],
+                "tempo.ct.first_engagement_timing": self._first_engagement_timing(ct_shots),
+                "tempo.t.first_engagement_timing": self._first_engagement_timing(t_shots),
+                "tempo.ct.engagements_per_round": _safe_ratio(
+                    len(ct_shots) + len(ct_kills), half_rounds
+                ),
+                "tempo.t.engagements_per_round": _safe_ratio(
+                    len(t_shots) + len(t_kills), half_rounds
+                ),
                 "consistency.match_to_match_variance": 0.0,
             }
             feature_sets.append(
@@ -276,7 +429,7 @@ class CS2Adapter:
                     platform_key=bundle.platform_key,
                     external_user_id=external_user_id,
                     match_external_id=bundle.match_external_id,
-                    feature_version=CS2_FEATURE_SPEC_V1.feature_version,
+                    feature_version=CS2_FEATURE_SPEC_V2.feature_version,
                     scope=FeatureScope.PLAYER_MATCH,
                     values=values,
                     completeness_score=bundle.completeness_score,
@@ -289,15 +442,15 @@ class CS2Adapter:
         if not features:
             raise ValueError("at least one feature set is required")
         first = features[0]
-        values = self._average_feature_values(features, CS2_FEATURE_SPEC_V1.ordered_names)
+        values = self._average_feature_values(features, CS2_FEATURE_SPEC_V2.ordered_names)
         values["consistency.match_to_match_variance"] = self._match_to_match_variance(features)
-        vector = tuple(CS2_FEATURE_SPEC_V1.vectorize(values))
+        vector = tuple(CS2_FEATURE_SPEC_V2.vectorize(values))
         return FingerprintVector(
             tenant_id=first.tenant_id,
             game_key=first.game_key,
             platform_key=first.platform_key,
             external_user_id=first.external_user_id,
-            feature_version=CS2_FEATURE_SPEC_V1.feature_version,
+            feature_version=CS2_FEATURE_SPEC_V2.feature_version,
             vector=vector,
             sample_count=sum(feature.sample_count for feature in features),
             completeness_score=sum(feature.completeness_score for feature in features)
@@ -309,33 +462,51 @@ class CS2Adapter:
         if not features:
             raise ValueError("at least one feature set is required")
         first = features[0]
-        values = self._average_feature_values(features, CS2_FEATURE_SPEC_V1.ordered_names)
+        values = self._average_feature_values(features, CS2_FEATURE_SPEC_V2.ordered_names)
         values["consistency.match_to_match_variance"] = self._match_to_match_variance(features)
+        # Combine side-split fields into single signals for the universal mapping.
+        avg_headshot = (values["combat.ct.headshot_rate"] + values["combat.t.headshot_rate"]) / 2.0
+        avg_kills_per_round = (
+            values["combat.ct.kills_per_round"] + values["combat.t.kills_per_round"]
+        ) / 2.0
+        avg_engagements_per_round = (
+            values["tempo.ct.engagements_per_round"]
+            + values["tempo.t.engagements_per_round"]
+        ) / 2.0
+        avg_first_engagement_timing = (
+            values["tempo.ct.first_engagement_timing"]
+            + values["tempo.t.first_engagement_timing"]
+        ) / 2.0
+        avg_stop_shoot = (
+            values["movement.ct.stop_shoot_ratio"] + values["movement.t.stop_shoot_ratio"]
+        ) / 2.0
+        avg_rifle = (values["weapon.ct.rifle_ratio"] + values["weapon.t.rifle_ratio"]) / 2.0
+        avg_sniper = (values["weapon.ct.sniper_ratio"] + values["weapon.t.sniper_ratio"]) / 2.0
+        avg_pistol = (values["weapon.ct.pistol_ratio"] + values["weapon.t.pistol_ratio"]) / 2.0
+
         universal_values = {
             "raw_mechanics": _clamp01(
-                values["combat.headshot_rate"] * 0.35
+                avg_headshot * 0.35
                 + values["combat.estimated_hit_rate"] * 0.25
-                + min(values["combat.kills_per_round"], 1.5) / 1.5 * 0.4
+                + min(avg_kills_per_round, 1.5) / 1.5 * 0.4
             ),
             "aim_stability": _clamp01(1.0 / (1.0 + values["aim.yaw_delta_std"] / 20.0)),
             "reaction_tempo": _clamp01(
-                1.0 / (1.0 + values["tempo.first_engagement_timing"] / 15000.0)
+                1.0 / (1.0 + avg_first_engagement_timing / 15000.0)
             ),
             "movement_control": _clamp01(
                 min(values["movement.avg_velocity"], 300.0) / 300.0 * 0.6
-                + values["movement.stop_shoot_ratio"] * 0.4
+                + avg_stop_shoot * 0.4
             ),
             "weapon_control": _clamp01(
-                values["weapon.rifle_ratio"] * 0.5
-                + values["weapon.sniper_ratio"] * 0.3
-                + values["weapon.pistol_ratio"] * 0.2
+                avg_rifle * 0.5 + avg_sniper * 0.3 + avg_pistol * 0.2
             ),
-            "aggression": _clamp01(min(values["tempo.engagements_per_round"], 40.0) / 40.0),
+            "aggression": _clamp01(min(avg_engagements_per_round, 40.0) / 40.0),
             "consistency": _clamp01(
                 1.0 / (1.0 + values["consistency.match_to_match_variance"])
             ),
             "high_pressure_performance": _clamp01(
-                min(values["combat.kills_per_round"], 1.5) / 1.5
+                min(avg_kills_per_round, 1.5) / 1.5
             ),
         }
         return FingerprintVector(
@@ -423,6 +594,21 @@ class CS2Adapter:
         events: list[CanonicalEvent] = []
         for _, row in kills.iterrows():
             tick = _int_value(_value(row, ["tick"]))
+            attacker_x = _numeric(_value(row, ["attacker_X", "attacker_x"]))
+            attacker_y = _numeric(_value(row, ["attacker_Y", "attacker_y"]))
+            attacker_z = _numeric(_value(row, ["attacker_Z", "attacker_z"]))
+            victim_x = _numeric(_value(row, ["victim_X", "victim_x"]))
+            victim_y = _numeric(_value(row, ["victim_Y", "victim_y"]))
+            victim_z = _numeric(_value(row, ["victim_Z", "victim_z"]))
+            metadata: dict[str, Any] = {
+                "is_headshot": bool(_value(row, ["is_headshot", "headshot"]))
+            }
+            if victim_x is not None:
+                metadata["victim_x"] = victim_x
+            if victim_y is not None:
+                metadata["victim_y"] = victim_y
+            if victim_z is not None:
+                metadata["victim_z"] = victim_z
             events.append(
                 CanonicalEvent(
                     tenant_id=artifact.tenant_id,
@@ -440,9 +626,11 @@ class CS2Adapter:
                         _value(row, ["victim_steamid", "victim_name"])
                     ),
                     weapon=_value(row, ["weapon", "weapon_name", "weaponName"]),
-                    metadata={
-                        "is_headshot": bool(_value(row, ["is_headshot", "headshot"]))
-                    },
+                    x=attacker_x,
+                    y=attacker_y,
+                    z=attacker_z,
+                    side=_normalize_side(_value(row, ["attacker_side"])),
+                    metadata=metadata,
                 )
             )
         return events
@@ -512,6 +700,7 @@ class CS2Adapter:
                         )
                     ),
                     weapon=_value(row, ["weapon", "weapon_name", "weaponName"]),
+                    side=_normalize_side(_value(row, ["player_side", "side"])),
                 )
             )
         return events
@@ -534,6 +723,7 @@ class CS2Adapter:
             x = _numeric(_value(row, ["X", "x"]))
             y = _numeric(_value(row, ["Y", "y"]))
             z = _numeric(_value(row, ["Z", "z"]))
+            side_value = _normalize_side(_value(row, ["side", "team_name", "team"]))
             if x is not None and y is not None and z is not None:
                 velocity = _numeric(_value(row, ["velocity", "speed"]))
                 events.append(
@@ -551,6 +741,7 @@ class CS2Adapter:
                         y=y,
                         z=z,
                         value=velocity,
+                        side=side_value,
                     )
                 )
             if yaw_col and pitch_col:
@@ -596,22 +787,175 @@ class CS2Adapter:
         ]
         return sum(1 for present in components if present) / len(components)
 
-    def _weapon_features(self, shots: list[CanonicalEvent]) -> dict[str, float]:
+    def _weapon_ratios(self, shots: list[CanonicalEvent]) -> dict[str, float]:
         if not shots:
-            return {
-                "weapon.rifle_ratio": 0.0,
-                "weapon.sniper_ratio": 0.0,
-                "weapon.pistol_ratio": 0.0,
-            }
+            return {"rifle": 0.0, "sniper": 0.0, "pistol": 0.0}
         counts = defaultdict(int)
         for shot in shots:
             counts[_weapon_kind(shot.weapon)] += 1
         total = len(shots)
         return {
-            "weapon.rifle_ratio": _safe_ratio(counts["rifle"], total),
-            "weapon.sniper_ratio": _safe_ratio(counts["sniper"], total),
-            "weapon.pistol_ratio": _safe_ratio(counts["pistol"], total),
+            "rifle": _safe_ratio(counts["rifle"], total),
+            "sniper": _safe_ratio(counts["sniper"], total),
+            "pistol": _safe_ratio(counts["pistol"], total),
         }
+
+    def _weapon_features_split(
+        self,
+        ct_shots: list[CanonicalEvent],
+        t_shots: list[CanonicalEvent],
+    ) -> dict[str, float]:
+        ct = self._weapon_ratios(ct_shots)
+        t = self._weapon_ratios(t_shots)
+        return {
+            "weapon.ct.rifle_ratio": ct["rifle"],
+            "weapon.t.rifle_ratio": t["rifle"],
+            "weapon.ct.sniper_ratio": ct["sniper"],
+            "weapon.t.sniper_ratio": t["sniper"],
+            "weapon.ct.pistol_ratio": ct["pistol"],
+            "weapon.t.pistol_ratio": t["pistol"],
+        }
+
+    def _spatial_features(
+        self,
+        position_samples: list[CanonicalEvent],
+        positions_by_tick: Mapping[int, list[tuple[str, float, float, float]]],
+        external_user_id: str,
+        team_by_player: Mapping[str, str | None],
+        total_rounds: int,
+    ) -> dict[str, float]:
+        valid = [
+            (event.x, event.y, event.z)
+            for event in position_samples
+            if event.x is not None and event.y is not None and event.z is not None
+        ]
+        if not valid:
+            return {
+                "position_radius": 0.0,
+                "distance_traveled_per_round": 0.0,
+                "avg_distance_to_teammates": 0.0,
+            }
+        cx = sum(x for x, _, _ in valid) / len(valid)
+        cy = sum(y for _, y, _ in valid) / len(valid)
+        cz = sum(z for _, _, z in valid) / len(valid)
+        radii = [
+            math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) for x, y, z in valid
+        ]
+        position_radius = sum(radii) / len(radii)
+
+        ordered = sorted(position_samples, key=lambda e: (e.tick or 0))
+        traveled = 0.0
+        previous: tuple[float, float, float] | None = None
+        for event in ordered:
+            if event.x is None or event.y is None or event.z is None:
+                continue
+            current = (float(event.x), float(event.y), float(event.z))
+            if previous is not None:
+                dx = current[0] - previous[0]
+                dy = current[1] - previous[1]
+                dz = current[2] - previous[2]
+                step = math.sqrt(dx * dx + dy * dy + dz * dz)
+                # Cap absurd jumps (respawn between rounds, teleport, etc).
+                if step <= 600.0:
+                    traveled += step
+            previous = current
+        distance_traveled_per_round = traveled / max(total_rounds, 1)
+
+        my_team = team_by_player.get(external_user_id)
+        teammate_distances: list[float] = []
+        if my_team:
+            for event in position_samples:
+                if event.tick is None:
+                    continue
+                tick_positions = positions_by_tick.get(event.tick, [])
+                me_pos = (event.x, event.y, event.z)
+                for other_id, ox, oy, oz in tick_positions:
+                    if other_id == external_user_id:
+                        continue
+                    other_team = team_by_player.get(other_id)
+                    if other_team is None or other_team != my_team:
+                        continue
+                    dist = _euclidean(me_pos, (ox, oy, oz))
+                    if dist is not None:
+                        teammate_distances.append(dist)
+        avg_distance_to_teammates = (
+            sum(teammate_distances) / len(teammate_distances)
+            if teammate_distances
+            else 0.0
+        )
+        return {
+            "position_radius": position_radius,
+            "distance_traveled_per_round": distance_traveled_per_round,
+            "avg_distance_to_teammates": avg_distance_to_teammates,
+        }
+
+    def _avg_engagement_distance(self, kills: list[CanonicalEvent]) -> float:
+        distances: list[float] = []
+        for kill in kills:
+            if kill.x is None or kill.y is None or kill.z is None:
+                continue
+            vx = kill.metadata.get("victim_x")
+            vy = kill.metadata.get("victim_y")
+            vz = kill.metadata.get("victim_z")
+            if vx is None or vy is None or vz is None:
+                continue
+            d = _euclidean(
+                (kill.x, kill.y, kill.z),
+                (float(vx), float(vy), float(vz)),
+            )
+            if d is not None:
+                distances.append(d)
+        return sum(distances) / len(distances) if distances else 0.0
+
+    def _role_rates(
+        self,
+        my_kills: list[CanonicalEvent],
+        all_kill_events: list[CanonicalEvent],
+        external_user_id: str,
+        team_by_player: Mapping[str, str | None],
+    ) -> tuple[float, float]:
+        """Returns (solo_kill_rate, trade_kill_rate).
+
+        Solo kill: I killed someone with no teammate kill in a +/- 5 second window.
+        Trade kill: my victim had killed a teammate of mine in the prior 5 seconds.
+        Rates are fractions of my own kills.
+        """
+        if not my_kills:
+            return 0.0, 0.0
+        my_team = team_by_player.get(external_user_id)
+        # Trade window in ticks (assume 64 tick); 5 seconds = 320 ticks.
+        window_ticks = 320
+        solo = 0
+        trades = 0
+        for kill in my_kills:
+            if kill.tick is None:
+                continue
+            window_lo = kill.tick - window_ticks
+            window_hi = kill.tick + window_ticks
+
+            had_teammate_support = False
+            traded = False
+            for other in all_kill_events:
+                if other is kill or other.tick is None:
+                    continue
+                if other.tick < window_lo or other.tick > window_hi:
+                    continue
+                other_team = team_by_player.get(other.actor_external_user_id or "")
+                if other_team and my_team and other_team == my_team and other.actor_external_user_id != external_user_id:
+                    had_teammate_support = True
+                # Trade: prior kill where attacker == my victim, victim was on my team
+                if (
+                    other.tick < kill.tick
+                    and other.actor_external_user_id == kill.target_external_user_id
+                    and other.target_external_user_id is not None
+                    and team_by_player.get(other.target_external_user_id) == my_team
+                ):
+                    traded = True
+            if not had_teammate_support:
+                solo += 1
+            if traded:
+                trades += 1
+        return solo / len(my_kills), trades / len(my_kills)
 
     def _aim_features(
         self, view_samples: list[CanonicalEvent], total_rounds: int
@@ -697,7 +1041,7 @@ class CS2Adapter:
         if len(features) < 2:
             return 0.0
         normalized_stds: list[float] = []
-        for field_def in CS2_FEATURE_SPEC_V1.fields:
+        for field_def in CS2_FEATURE_SPEC_V2.fields:
             if field_def.name == "consistency.match_to_match_variance":
                 continue
             if field_def.lower_bound is None or field_def.upper_bound is None:

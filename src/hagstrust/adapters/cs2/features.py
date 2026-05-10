@@ -2,29 +2,54 @@ from __future__ import annotations
 
 from hagstrust.core.features import FeatureField, FeatureSpec
 
-CS2_FEATURE_SPEC_V1 = FeatureSpec(
+CS2_FEATURE_SPEC_V2 = FeatureSpec(
     name="cs2_behavior",
     game_key="cs2",
-    version="v1",
+    version="v2",
     fields=(
-        FeatureField("combat.kills_per_round", "float", 0.0, lower_bound=0.0, upper_bound=2.0),
-        FeatureField("combat.deaths_per_round", "float", 0.0, lower_bound=0.0, upper_bound=2.0),
-        FeatureField("combat.headshot_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
-        FeatureField("combat.shots_per_round", "float", 0.0, lower_bound=0.0, upper_bound=30.0),
+        # combat split by side
+        FeatureField("combat.ct.kills_per_round", "float", 0.0, lower_bound=0.0, upper_bound=2.0),
+        FeatureField("combat.t.kills_per_round", "float", 0.0, lower_bound=0.0, upper_bound=2.0),
+        FeatureField("combat.ct.deaths_per_round", "float", 0.0, lower_bound=0.0, upper_bound=2.0),
+        FeatureField("combat.t.deaths_per_round", "float", 0.0, lower_bound=0.0, upper_bound=2.0),
+        FeatureField("combat.ct.headshot_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("combat.t.headshot_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("combat.ct.shots_per_round", "float", 0.0, lower_bound=0.0, upper_bound=30.0),
+        FeatureField("combat.t.shots_per_round", "float", 0.0, lower_bound=0.0, upper_bound=30.0),
+        # combat misc
         FeatureField("combat.estimated_hit_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
-        FeatureField("weapon.rifle_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
-        FeatureField("weapon.sniper_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
-        FeatureField("weapon.pistol_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("combat.avg_engagement_distance", "float", 0.0, lower_bound=0.0, upper_bound=2500.0),
+        FeatureField("combat.first_blood_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("combat.solo_kill_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("combat.trade_kill_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        # weapon split by side
+        FeatureField("weapon.ct.rifle_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("weapon.t.rifle_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("weapon.ct.sniper_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("weapon.t.sniper_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("weapon.ct.pistol_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("weapon.t.pistol_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        # aim mechanics (side-agnostic)
         FeatureField("aim.yaw_delta_mean", "float", 0.0, lower_bound=0.0, upper_bound=20.0),
         FeatureField("aim.yaw_delta_std", "float", 0.0, lower_bound=0.0, upper_bound=30.0),
         FeatureField("aim.pitch_delta_mean", "float", 0.0, lower_bound=0.0, upper_bound=10.0),
         FeatureField("aim.pitch_delta_std", "float", 0.0, lower_bound=0.0, upper_bound=15.0),
         FeatureField("aim.flick_rate", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        # movement core (side-agnostic)
         FeatureField("movement.avg_velocity", "float", 0.0, lower_bound=0.0, upper_bound=300.0),
         FeatureField("movement.velocity_std", "float", 0.0, lower_bound=0.0, upper_bound=200.0),
-        FeatureField("movement.stop_shoot_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
-        FeatureField("tempo.first_engagement_timing", "float", 0.0, lower_bound=0.0, upper_bound=60000.0),
-        FeatureField("tempo.engagements_per_round", "float", 0.0, lower_bound=0.0, upper_bound=40.0),
+        FeatureField("movement.ct.stop_shoot_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        FeatureField("movement.t.stop_shoot_ratio", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
+        # spatial / macro positioning
+        FeatureField("movement.position_radius", "float", 0.0, lower_bound=0.0, upper_bound=2000.0),
+        FeatureField("movement.distance_traveled_per_round", "float", 0.0, lower_bound=0.0, upper_bound=10000.0),
+        FeatureField("movement.avg_distance_to_teammates", "float", 0.0, lower_bound=0.0, upper_bound=3000.0),
+        # tempo split by side
+        FeatureField("tempo.ct.first_engagement_timing", "float", 0.0, lower_bound=0.0, upper_bound=60000.0),
+        FeatureField("tempo.t.first_engagement_timing", "float", 0.0, lower_bound=0.0, upper_bound=60000.0),
+        FeatureField("tempo.ct.engagements_per_round", "float", 0.0, lower_bound=0.0, upper_bound=40.0),
+        FeatureField("tempo.t.engagements_per_round", "float", 0.0, lower_bound=0.0, upper_bound=40.0),
+        # cross-match
         FeatureField("consistency.match_to_match_variance", "float", 0.0, lower_bound=0.0, upper_bound=1.0),
     ),
 )

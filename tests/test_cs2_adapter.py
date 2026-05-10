@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 
 from hagstrust.adapters.cs2 import CS2Adapter
-from hagstrust.adapters.cs2.features import CS2_FEATURE_SPEC_V1
+from hagstrust.adapters.cs2.features import CS2_FEATURE_SPEC_V2
 from hagstrust.core.canonical import (
     CanonicalEvent,
     CanonicalEventType,
@@ -66,6 +66,7 @@ class CS2AdapterTests(unittest.TestCase):
                     timestamp_ms=1000,
                     tick=128,
                     weapon="ak47",
+                    side="t",
                 ),
                 CanonicalEvent(
                     tenant_id="faceit",
@@ -79,6 +80,7 @@ class CS2AdapterTests(unittest.TestCase):
                     timestamp_ms=1200,
                     tick=150,
                     weapon="ak47",
+                    side="t",
                     metadata={"is_headshot": True},
                 ),
                 CanonicalEvent(
@@ -113,10 +115,13 @@ class CS2AdapterTests(unittest.TestCase):
         feature_sets = CS2Adapter().extract_features(bundle)
         player_features = feature_sets[0].values
 
+        # half_rounds = total_rounds / 2 = 1, so 1 kill on T side = 1.0 / round.
         self.assertEqual(feature_sets[0].external_user_id, "player1")
-        self.assertEqual(player_features["combat.kills_per_round"], 0.5)
-        self.assertEqual(player_features["combat.headshot_rate"], 1.0)
-        self.assertEqual(player_features["weapon.rifle_ratio"], 1.0)
+        self.assertEqual(player_features["combat.t.kills_per_round"], 1.0)
+        self.assertEqual(player_features["combat.ct.kills_per_round"], 0.0)
+        self.assertEqual(player_features["combat.t.headshot_rate"], 1.0)
+        self.assertEqual(player_features["weapon.t.rifle_ratio"], 1.0)
+        self.assertEqual(player_features["weapon.ct.rifle_ratio"], 0.0)
         self.assertGreater(player_features["aim.flick_rate"], 0.0)
 
     def test_fingerprint_vector_matches_feature_spec_order(self) -> None:
@@ -145,8 +150,8 @@ class CS2AdapterTests(unittest.TestCase):
         features = adapter.extract_features(bundle)
         fingerprint = adapter.build_game_fingerprint(features)
 
-        self.assertEqual(len(fingerprint.vector), len(CS2_FEATURE_SPEC_V1.fields))
-        self.assertEqual(fingerprint.feature_version, CS2_FEATURE_SPEC_V1.feature_version)
+        self.assertEqual(len(fingerprint.vector), len(CS2_FEATURE_SPEC_V2.fields))
+        self.assertEqual(fingerprint.feature_version, CS2_FEATURE_SPEC_V2.feature_version)
 
 
 if __name__ == "__main__":

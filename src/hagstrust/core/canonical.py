@@ -56,6 +56,7 @@ class CanonicalEvent:
     pitch: float | None = None
     weapon: str | None = None
     value: float | None = None
+    side: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_record(self) -> dict[str, Any]:
@@ -77,6 +78,7 @@ class CanonicalEvent:
             "pitch": self.pitch,
             "weapon": self.weapon,
             "value": self.value,
+            "side": self.side,
             "metadata": self.metadata,
         }
 
