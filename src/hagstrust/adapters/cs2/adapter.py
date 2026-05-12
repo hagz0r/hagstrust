@@ -21,10 +21,10 @@ from hagstrust.core.canonical import (
     CanonicalParticipant,
 )
 from hagstrust.core.features import (
+    UNIVERSAL_TRAITS_V1,
     FeatureScope,
     FeatureSet,
     FingerprintVector,
-    UNIVERSAL_TRAITS_V1,
 )
 from hagstrust.core.manifest import BatchManifest
 from hagstrust.core.validation import ValidationResult
@@ -187,7 +187,9 @@ class CS2Adapter:
             events=None,
             verbose=False,
         )
-        tickrate = int(parsed.header.get("tick_rate") or parsed.header.get("tickRate") or 128)
+        tickrate = int(
+            parsed.header.get("tick_rate") or parsed.header.get("tickRate") or 128
+        )
         participants = self._participants_from_frames(
             artifact=artifact,
             kills=parsed.kills,
@@ -214,7 +216,8 @@ class CS2Adapter:
             adapter_version=self.adapter_version,
             completeness_score=completeness_score,
             metadata={
-                "map_name": parsed.header.get("map_name") or parsed.header.get("mapName"),
+                "map_name": parsed.header.get("map_name")
+                or parsed.header.get("mapName"),
                 "total_rounds": self._round_count(parsed.rounds),
                 "source_path": str(artifact.local_path),
             },
@@ -242,9 +245,11 @@ class CS2Adapter:
                 deaths_by_target[event.target_external_user_id] += 1
 
         all_kill_events = [
-            event for event in bundle.events if event.event_type == CanonicalEventType.KILL
+            event
+            for event in bundle.events
+            if event.event_type == CanonicalEventType.KILL
         ]
-        all_kill_events.sort(key=lambda e: (e.tick or 0))
+        all_kill_events.sort(key=lambda e: e.tick or 0)
         first_kill_tick_by_round: dict[str, int] = {}
         for kill in all_kill_events:
             key = kill.round_or_phase or "unknown"
@@ -275,7 +280,9 @@ class CS2Adapter:
             for event in bundle.events
             if event.event_type == CanonicalEventType.POSITION_SAMPLE
         ]
-        positions_by_tick: dict[int, list[tuple[str, float, float, float]]] = defaultdict(list)
+        positions_by_tick: dict[int, list[tuple[str, float, float, float]]] = (
+            defaultdict(list)
+        )
         for event in all_position_samples:
             if (
                 event.tick is None
@@ -310,7 +317,11 @@ class CS2Adapter:
 
         for external_user_id in sorted(participant_ids):
             actor_events = events_by_actor.get(external_user_id, [])
-            kills = [event for event in actor_events if event.event_type == CanonicalEventType.KILL]
+            kills = [
+                event
+                for event in actor_events
+                if event.event_type == CanonicalEventType.KILL
+            ]
             shots = [
                 event
                 for event in actor_events
@@ -366,15 +377,13 @@ class CS2Adapter:
             )
 
             avg_engagement_distance = self._avg_engagement_distance(kills)
-            first_blood_rate = (
-                sum(
-                    1
-                    for k in kills
-                    if k.tick is not None
-                    and first_kill_tick_by_round.get(k.round_or_phase or "unknown") == k.tick
-                )
-                / max(total_rounds, 1)
-            )
+            first_blood_rate = sum(
+                1
+                for k in kills
+                if k.tick is not None
+                and first_kill_tick_by_round.get(k.round_or_phase or "unknown")
+                == k.tick
+            ) / max(total_rounds, 1)
             solo_kill_rate, trade_kill_rate = self._role_rates(
                 kills,
                 all_kill_events,
@@ -407,13 +416,25 @@ class CS2Adapter:
                 **self._weapon_features_split(ct_shots, t_shots),
                 **self._aim_features(view_samples, total_rounds),
                 **self._movement_features(position_samples),
-                "movement.ct.stop_shoot_ratio": self._stop_shoot_ratio(ct_shots, ct_positions),
-                "movement.t.stop_shoot_ratio": self._stop_shoot_ratio(t_shots, t_positions),
+                "movement.ct.stop_shoot_ratio": self._stop_shoot_ratio(
+                    ct_shots, ct_positions
+                ),
+                "movement.t.stop_shoot_ratio": self._stop_shoot_ratio(
+                    t_shots, t_positions
+                ),
                 "movement.position_radius": spatial["position_radius"],
-                "movement.distance_traveled_per_round": spatial["distance_traveled_per_round"],
-                "movement.avg_distance_to_teammates": spatial["avg_distance_to_teammates"],
-                "tempo.ct.first_engagement_timing": self._first_engagement_timing(ct_shots),
-                "tempo.t.first_engagement_timing": self._first_engagement_timing(t_shots),
+                "movement.distance_traveled_per_round": spatial[
+                    "distance_traveled_per_round"
+                ],
+                "movement.avg_distance_to_teammates": spatial[
+                    "avg_distance_to_teammates"
+                ],
+                "tempo.ct.first_engagement_timing": self._first_engagement_timing(
+                    ct_shots
+                ),
+                "tempo.t.first_engagement_timing": self._first_engagement_timing(
+                    t_shots
+                ),
                 "tempo.ct.engagements_per_round": _safe_ratio(
                     len(ct_shots) + len(ct_kills), half_rounds
                 ),
@@ -442,8 +463,12 @@ class CS2Adapter:
         if not features:
             raise ValueError("at least one feature set is required")
         first = features[0]
-        values = self._average_feature_values(features, CS2_FEATURE_SPEC_V2.ordered_names)
-        values["consistency.match_to_match_variance"] = self._match_to_match_variance(features)
+        values = self._average_feature_values(
+            features, CS2_FEATURE_SPEC_V2.ordered_names
+        )
+        values["consistency.match_to_match_variance"] = self._match_to_match_variance(
+            features
+        )
         vector = tuple(CS2_FEATURE_SPEC_V2.vectorize(values))
         return FingerprintVector(
             tenant_id=first.tenant_id,
@@ -462,10 +487,16 @@ class CS2Adapter:
         if not features:
             raise ValueError("at least one feature set is required")
         first = features[0]
-        values = self._average_feature_values(features, CS2_FEATURE_SPEC_V2.ordered_names)
-        values["consistency.match_to_match_variance"] = self._match_to_match_variance(features)
+        values = self._average_feature_values(
+            features, CS2_FEATURE_SPEC_V2.ordered_names
+        )
+        values["consistency.match_to_match_variance"] = self._match_to_match_variance(
+            features
+        )
         # Combine side-split fields into single signals for the universal mapping.
-        avg_headshot = (values["combat.ct.headshot_rate"] + values["combat.t.headshot_rate"]) / 2.0
+        avg_headshot = (
+            values["combat.ct.headshot_rate"] + values["combat.t.headshot_rate"]
+        ) / 2.0
         avg_kills_per_round = (
             values["combat.ct.kills_per_round"] + values["combat.t.kills_per_round"]
         ) / 2.0
@@ -478,11 +509,18 @@ class CS2Adapter:
             + values["tempo.t.first_engagement_timing"]
         ) / 2.0
         avg_stop_shoot = (
-            values["movement.ct.stop_shoot_ratio"] + values["movement.t.stop_shoot_ratio"]
+            values["movement.ct.stop_shoot_ratio"]
+            + values["movement.t.stop_shoot_ratio"]
         ) / 2.0
-        avg_rifle = (values["weapon.ct.rifle_ratio"] + values["weapon.t.rifle_ratio"]) / 2.0
-        avg_sniper = (values["weapon.ct.sniper_ratio"] + values["weapon.t.sniper_ratio"]) / 2.0
-        avg_pistol = (values["weapon.ct.pistol_ratio"] + values["weapon.t.pistol_ratio"]) / 2.0
+        avg_rifle = (
+            values["weapon.ct.rifle_ratio"] + values["weapon.t.rifle_ratio"]
+        ) / 2.0
+        avg_sniper = (
+            values["weapon.ct.sniper_ratio"] + values["weapon.t.sniper_ratio"]
+        ) / 2.0
+        avg_pistol = (
+            values["weapon.ct.pistol_ratio"] + values["weapon.t.pistol_ratio"]
+        ) / 2.0
 
         universal_values = {
             "raw_mechanics": _clamp01(
@@ -505,9 +543,7 @@ class CS2Adapter:
             "consistency": _clamp01(
                 1.0 / (1.0 + values["consistency.match_to_match_variance"])
             ),
-            "high_pressure_performance": _clamp01(
-                min(avg_kills_per_round, 1.5) / 1.5
-            ),
+            "high_pressure_performance": _clamp01(min(avg_kills_per_round, 1.5) / 1.5),
         }
         return FingerprintVector(
             tenant_id=first.tenant_id,
@@ -531,7 +567,9 @@ class CS2Adapter:
     ) -> list[CanonicalParticipant]:
         players: dict[str, dict[str, Any]] = {}
 
-        def add(external_user_id: Any, display_name: Any = None, team: Any = None) -> None:
+        def add(
+            external_user_id: Any, display_name: Any = None, team: Any = None
+        ) -> None:
             player_id = _clean_id(external_user_id) or _clean_id(display_name)
             if not player_id:
                 return
@@ -733,7 +771,9 @@ class CS2Adapter:
                         platform_key=artifact.platform_key,
                         match_external_id=artifact.match_external_id,
                         event_type=CanonicalEventType.POSITION_SAMPLE,
-                        round_or_phase=str(_value(row, ["round_num", "roundNum", "round"])),
+                        round_or_phase=str(
+                            _value(row, ["round_num", "roundNum", "round"])
+                        ),
                         timestamp_ms=_timestamp_ms_from_tick(tick, tickrate),
                         tick=tick,
                         actor_external_user_id=player_id,
@@ -839,11 +879,12 @@ class CS2Adapter:
         cy = sum(y for _, y, _ in valid) / len(valid)
         cz = sum(z for _, _, z in valid) / len(valid)
         radii = [
-            math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) for x, y, z in valid
+            math.sqrt((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2)
+            for x, y, z in valid
         ]
         position_radius = sum(radii) / len(radii)
 
-        ordered = sorted(position_samples, key=lambda e: (e.tick or 0))
+        ordered = sorted(position_samples, key=lambda e: e.tick or 0)
         traveled = 0.0
         previous: tuple[float, float, float] | None = None
         for event in ordered:
@@ -941,7 +982,12 @@ class CS2Adapter:
                 if other.tick < window_lo or other.tick > window_hi:
                     continue
                 other_team = team_by_player.get(other.actor_external_user_id or "")
-                if other_team and my_team and other_team == my_team and other.actor_external_user_id != external_user_id:
+                if (
+                    other_team
+                    and my_team
+                    and other_team == my_team
+                    and other.actor_external_user_id != external_user_id
+                ):
                     had_teammate_support = True
                 # Trade: prior kill where attacker == my victim, victim was on my team
                 if (
@@ -988,8 +1034,12 @@ class CS2Adapter:
             ),
         }
 
-    def _movement_features(self, position_samples: list[CanonicalEvent]) -> dict[str, float]:
-        velocities = [event.value for event in position_samples if event.value is not None]
+    def _movement_features(
+        self, position_samples: list[CanonicalEvent]
+    ) -> dict[str, float]:
+        velocities = [
+            event.value for event in position_samples if event.value is not None
+        ]
         return {
             "movement.avg_velocity": self._mean(velocities),
             "movement.velocity_std": self._std(velocities),
@@ -1021,7 +1071,9 @@ class CS2Adapter:
             if shot.timestamp_ms is None:
                 continue
             key = shot.round_or_phase or "unknown"
-            first_by_round[key] = min(first_by_round.get(key, shot.timestamp_ms), shot.timestamp_ms)
+            first_by_round[key] = min(
+                first_by_round.get(key, shot.timestamp_ms), shot.timestamp_ms
+            )
         return self._mean(first_by_round.values())
 
     def _average_feature_values(
