@@ -146,12 +146,32 @@ async def get_match_positions(
         )
 
     total_rounds = metadata.get("total_rounds")
+
+    # Compute per-round start ticks from the positions frame so the
+    # frontend can render "time within round" without re-deriving it.
+    round_start_ticks: dict[str, int] = {}
+    round_end_ticks: dict[str, int] = {}
+    if not positions_df.empty and "round_num" in positions_df.columns:
+        by_round = positions_df.dropna(subset=["round_num"]).groupby("round_num")["tick"]
+        for round_num, ticks in by_round:
+            try:
+                rkey = str(int(round_num))
+            except (TypeError, ValueError):
+                continue
+            round_start_ticks[rkey] = int(ticks.min())
+            round_end_ticks[rkey] = int(ticks.max())
+
     return {
         "match_id": str(match.id),
         "external_match_id": match.external_match_id,
         "map_name": match.map_name,
         "total_rounds": total_rounds,
         "downsample_every": downsample_every,
+        # CS2 GOTV demos are 64-tick by default; expose so the client can
+        # convert ticks <-> seconds without baking it into JS.
+        "tickrate": 64,
+        "round_start_ticks": round_start_ticks,
+        "round_end_ticks": round_end_ticks,
         "players": players,
     }
 
