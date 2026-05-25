@@ -26,6 +26,7 @@ from hagstrust.api.dependencies import (
     get_upload_dir,
 )
 from hagstrust.api.schemas import (
+    AnalyzeFromUrlsRequest,
     AnalyzeJobCreatedResponse,
     JobPlayersResponse,
     JobStatusResponse,
@@ -33,6 +34,11 @@ from hagstrust.api.schemas import (
     PlayerItem,
 )
 from hagstrust.api.state import spawn_background_task
+from hagstrust.api.url_download import (
+    DownloadedDemo,
+    UrlDownloadError,
+    download_and_extract,
+)
 from hagstrust.jobs import AnalyzeJobRunner, JobEvent
 from hagstrust.storage.db.models import Account, Match, MatchParticipant
 from hagstrust.storage.db.repositories import JobRepo, get_tenant_id_by_slug
@@ -121,6 +127,124 @@ async def create_analyze_job(
     )
 
 
+@router.post("/analyze-from-urls", response_model=AnalyzeJobCreatedResponse)
+async def create_analyze_job_from_urls(
+    request: Request,
+    payload: AnalyzeFromUrlsRequest,
+    session: AsyncSession = Depends(get_session),
+    runner: AnalyzeJobRunner = Depends(get_runner),
+    upload_dir: Path = Depends(get_upload_dir),
+) -> AnalyzeJobCreatedResponse:
+    if not payload.urls:
+        raise HTTPException(status_code=400, detail="at least one url is required")
+
+    adapter = runner.registry.try_get(payload.game_key)
+    if adapter is None:
+        registered = ", ".join(runner.registry.list_game_keys()) or "(none)"
+        raise HTTPException(
+            status_code=400,
+            detail=f"unknown game_key={payload.game_key!r}; registered: {registered}",
+        )
+
+    tenant_id = await get_tenant_id_by_slug(session, runner.tenant_slug)
+    job_id = await JobRepo(session).create(
+        tenant_id=tenant_id,
+        job_type="analyze_demos",
+        input_payload={
+            "urls": list(payload.urls),
+            "tenant_slug": runner.tenant_slug,
+            "platform_key": runner.platform_key,
+            "game_key": payload.game_key,
+        },
+    )
+    await session.commit()
+
+    spawn_background_task(
+        request.app,
+        _download_and_analyze(
+            runner=runner,
+            job_id=job_id,
+            urls=list(payload.urls),
+            game_key=payload.game_key,
+            upload_dir=upload_dir,
+        ),
+    )
+
+    return AnalyzeJobCreatedResponse(
+        job_id=job_id,
+        status="pending",
+        demos_uploaded=0,
+    )
+
+
+async def _download_and_analyze(
+    *,
+    runner: AnalyzeJobRunner,
+    job_id: uuid.UUID,
+    urls: list[str],
+    game_key: str,
+    upload_dir: Path,
+) -> None:
+    """Background coroutine: download every URL, then hand off to runner.run.
+
+    Job metadata is updated before, during, and after the download stage so
+    WebSocket subscribers see live progress. On any download failure the job
+    is marked failed and the analyze pipeline is skipped.
+    """
+    job_dir = upload_dir / str(job_id)
+    job_dir.mkdir(parents=True, exist_ok=True)
+
+    await runner._emit(  # noqa: SLF001 — runner exposes _emit for staged updates
+        job_id,
+        status="downloading",
+        metadata={
+            "current_stage": "downloading",
+            "total_urls": len(urls),
+            "downloaded_urls": 0,
+        },
+    )
+
+    demo_paths: list[Path] = []
+    try:
+        for index, url in enumerate(urls):
+            downloads = await download_and_extract(url, job_dir)
+            demo_paths.extend(d.demo_path for d in downloads)
+            await runner._emit(  # noqa: SLF001
+                job_id,
+                metadata={
+                    "downloaded_urls": index + 1,
+                    "total_demos": len(demo_paths),
+                },
+            )
+    except UrlDownloadError as err:
+        await runner._emit(  # noqa: SLF001
+            job_id,
+            status="failed",
+            error=str(err),
+            metadata={"current_stage": "downloading"},
+        )
+        return
+    except Exception as err:
+        await runner._emit(  # noqa: SLF001
+            job_id,
+            status="failed",
+            error=f"download error: {err}",
+            metadata={"current_stage": "downloading"},
+        )
+        return
+
+    if not demo_paths:
+        await runner._emit(  # noqa: SLF001
+            job_id,
+            status="failed",
+            error="no .dem files extracted from supplied URLs",
+            metadata={"current_stage": "downloading"},
+        )
+        return
+
+    await runner.run(job_id, demo_paths, game_key=game_key)
+
+
 @router.get("/{job_id}", response_model=JobStatusResponse)
 async def get_job_status(
     job_id: uuid.UUID,
@@ -138,6 +262,8 @@ async def get_job_status(
         parsed_demos=md.get("parsed_demos"),
         feature_sets=md.get("feature_sets"),
         fingerprints=md.get("fingerprints"),
+        total_urls=md.get("total_urls"),
+        downloaded_urls=md.get("downloaded_urls"),
         error=job.error,
         started_at=job.started_at,
         finished_at=job.finished_at,

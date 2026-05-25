@@ -15,6 +15,11 @@ class AnalyzeJobCreatedResponse(BaseModel):
     demos_uploaded: int
 
 
+class AnalyzeFromUrlsRequest(BaseModel):
+    urls: list[str] = Field(..., min_length=1, max_length=64)
+    game_key: str = "cs2"
+
+
 class JobStatusResponse(BaseModel):
     job_id: uuid.UUID
     status: str
@@ -23,6 +28,8 @@ class JobStatusResponse(BaseModel):
     parsed_demos: int | None = None
     feature_sets: int | None = None
     fingerprints: int | None = None
+    total_urls: int | None = None
+    downloaded_urls: int | None = None
     error: str | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None

@@ -1,6 +1,7 @@
 import type {
   AccountKeyInput,
   AdapterListingResponse,
+  AnalyzeFromUrlsRequest,
   AnalyzeJobCreatedResponse,
   AnalyzeJobUploadOptions,
   ApiClient,
@@ -141,6 +142,14 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
 
     createAnalyzeJob: (files: File[], options?: AnalyzeJobUploadOptions) =>
       uploadAnalyzeJob(baseUrl, files, options),
+
+    createAnalyzeJobFromUrls: (payload: AnalyzeFromUrlsRequest, signal) =>
+      request<AnalyzeJobCreatedResponse>(
+        baseUrl,
+        "/v1/jobs/analyze-from-urls",
+        { method: "POST", body: JSON.stringify(payload) },
+        signal,
+      ),
 
     getJobStatus: (jobId: string, signal) =>
       request<JobStatusResponse>(

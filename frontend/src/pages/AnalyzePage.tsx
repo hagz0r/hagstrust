@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   CircleAlert,
   CircleCheckBig,
+  Download,
+  Link as LinkIcon,
   Loader2,
   RefreshCw,
   Search,
@@ -109,10 +111,121 @@ export function AnalyzePage() {
         onSelectGame={setSelectedGameKey}
         selectedGame={selectedGame}
       />
+      <UrlCard
+        hasActiveJob={jobId !== null}
+        onJobCreated={setJobId}
+        selectedGame={selectedGame}
+      />
       {jobId ? (
         <JobBoard key={jobId} jobId={jobId} game={selectedGame} />
       ) : null}
     </div>
+  );
+}
+
+function UrlCard({
+  selectedGame,
+  onJobCreated,
+  hasActiveJob,
+}: {
+  selectedGame: Game;
+  onJobCreated: (jobId: string) => void;
+  hasActiveJob: boolean;
+}) {
+  const [rawUrls, setRawUrls] = useState("");
+  const submit = useLazyAction(
+    (args: { urls: string[]; game_key: string }, signal) =>
+      apiClient.createAnalyzeJobFromUrls(
+        { urls: args.urls, game_key: args.game_key },
+        signal,
+      ),
+  );
+
+  const urls = useMemo(
+    () =>
+      rawUrls
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0),
+    [rawUrls],
+  );
+
+  async function handleSubmit() {
+    if (urls.length === 0) return;
+    const result = await submit.run({ urls, game_key: selectedGame.game_key });
+    if (result?.job_id) {
+      onJobCreated(result.job_id);
+      setRawUrls("");
+    }
+  }
+
+  const disabled = urls.length === 0 || submit.state.isLoading;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <LinkIcon size={18} />
+          Analyze from URLs
+        </CardTitle>
+        <CardDescription>
+          Paste one demo URL per line. Hagstrust downloads + extracts the
+          archive server-side (supports .dem / .dem.gz / .zip / .rar), then runs
+          the analyze pipeline. HLTV match pages expose the demo link as
+          <code className="ml-1 text-foreground">/download/demo/&lt;id&gt;</code>.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <div className="grid gap-1.5">
+          <Label
+            className="text-xs uppercase tracking-wide text-muted-foreground"
+            htmlFor="demo-urls"
+          >
+            Demo URLs ({urls.length})
+          </Label>
+          <textarea
+            className="min-h-[120px] w-full resize-y rounded-md border border-border bg-card px-3 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-foreground/30"
+            id="demo-urls"
+            onChange={(event) => setRawUrls(event.target.value)}
+            placeholder={"https://www.hltv.org/download/demo/100123\nhttps://www.hltv.org/download/demo/100124"}
+            value={rawUrls}
+          />
+        </div>
+
+        {submit.state.error ? (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertTitle>Submit failed</AlertTitle>
+            <AlertDescription>{submit.state.error}</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <p className="text-xs text-muted-foreground">
+            {hasActiveJob
+              ? "An analyze run is already in progress below."
+              : "After submit, a job appears below with downloading + parsing progress."}
+          </p>
+          <Button
+            disabled={disabled}
+            onClick={handleSubmit}
+            size="sm"
+            type="button"
+          >
+            {submit.state.isLoading ? (
+              <Loader2 className="animate-spin" />
+            ) : (
+              <Download />
+            )}
+            {submit.state.isLoading
+              ? "Submitting…"
+              : urls.length === 0
+                ? "Paste URLs first"
+                : `Download + analyze ${urls.length} URL${urls.length === 1 ? "" : "s"}`}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -449,8 +562,34 @@ function JobProgressCard({
 }
 
 function ParseProgressBar({ job }: { job: JobStatusResponse }) {
+  if (job.status === "done" || job.status === "failed") return null;
+
+  if (job.status === "downloading") {
+    const totalUrls = job.total_urls ?? 0;
+    if (totalUrls <= 0) return null;
+    const downloaded = job.downloaded_urls ?? 0;
+    const ratio = Math.max(0, Math.min(1, downloaded / totalUrls));
+    const pct = Math.round(ratio * 100);
+    return (
+      <div className="grid gap-1.5">
+        <div className="flex justify-between text-xs">
+          <span className="text-muted-foreground">
+            Downloading + extracting archive {Math.min(downloaded + 1, totalUrls)} of {totalUrls}…
+          </span>
+          <span className="tabular-nums">{downloaded}/{totalUrls}</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full bg-sky-400 transition-[width] duration-300 animate-pulse"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+      </div>
+    );
+  }
+
   const total = job.total_demos ?? 0;
-  if (total <= 0 || job.status === "done" || job.status === "failed") return null;
+  if (total <= 0) return null;
   const parsed = job.parsed_demos ?? 0;
   const isParsing = job.status === "parsing";
   const ratio = isParsing
@@ -975,7 +1114,7 @@ function StatusBadge({ status }: { status: AnalyzeJobStatus }) {
           : "warning";
   return (
     <Badge className="capitalize" variant={variant}>
-      {status === "parsing" || status === "persisting" ? (
+      {status === "parsing" || status === "persisting" || status === "downloading" ? (
         <Loader2 className="mr-1 size-3 animate-spin" />
       ) : null}
       {status}

@@ -139,6 +139,7 @@ export type GamesListResponse = {
 
 export type AnalyzeJobStatus =
   | "pending"
+  | "downloading"
   | "parsing"
   | "persisting"
   | "done"
@@ -158,10 +159,17 @@ export type JobStatusResponse = {
   parsed_demos: number | null;
   feature_sets: number | null;
   fingerprints: number | null;
+  total_urls: number | null;
+  downloaded_urls: number | null;
   error: string | null;
   started_at: string | null;
   finished_at: string | null;
   metadata: Record<string, unknown>;
+};
+
+export type AnalyzeFromUrlsRequest = {
+  urls: string[];
+  game_key?: string;
 };
 
 export type MatchItem = {
@@ -264,6 +272,10 @@ export type ApiClient = {
   createAnalyzeJob(
     files: File[],
     options?: AnalyzeJobUploadOptions,
+  ): Promise<AnalyzeJobCreatedResponse>;
+  createAnalyzeJobFromUrls(
+    payload: AnalyzeFromUrlsRequest,
+    signal?: AbortSignal,
   ): Promise<AnalyzeJobCreatedResponse>;
   getJobStatus(
     jobId: string,
