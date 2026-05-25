@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CircleAlert, Eye, EyeOff, Loader2, Map as MapIcon, RefreshCw } from "lucide-react";
+import {
+  CircleAlert,
+  Eye,
+  EyeOff,
+  Loader2,
+  Map as MapIcon,
+  Pause,
+  Play,
+  RefreshCw,
+  Rewind,
+} from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +37,14 @@ import { useApiResource } from "@/hooks/useApiResource";
 import { cn } from "@/lib/utils";
 
 type SideFilter = "all" | "ct" | "t";
-type RenderMode = "dots" | "lines";
+type RenderMode = "dots" | "lines" | "playback";
+
+type PlaybackState = {
+  round: number;
+  currentTick: number;
+  roundStartTick: number;
+  roundEndTick: number;
+};
 
 const SIDE_COLOURS: Record<string, string> = {
   ct: "#60a5fa", // sky-400
@@ -262,6 +279,72 @@ function HeatmapCanvasCard({
   const [colourBy, setColourBy] = useState<"side" | "player">("side");
   const [renderMode, setRenderMode] = useState<RenderMode>("dots");
 
+  const [playbackRound, setPlaybackRound] = useState<number>(minRound);
+  const [playbackTimeSec, setPlaybackTimeSec] = useState<number>(0);
+  const [playing, setPlaying] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+
+  const playbackBounds = useMemo(() => {
+    const key = String(playbackRound);
+    const start = data.round_start_ticks?.[key];
+    const end = data.round_end_ticks?.[key];
+    return {
+      start: start ?? 0,
+      end: end ?? 0,
+    };
+  }, [data, playbackRound]);
+
+  const roundDurationSec = useMemo(() => {
+    const ticks = Math.max(0, playbackBounds.end - playbackBounds.start);
+    return ticks / Math.max(1, data.tickrate || 64);
+  }, [data, playbackBounds]);
+
+  // Reset playback time when switching rounds.
+  useEffect(() => {
+    setPlaybackTimeSec(0);
+    setPlaying(false);
+  }, [playbackRound]);
+
+  // Drive the playback clock from requestAnimationFrame so it stays
+  // smooth without re-rendering the canvas more than needed.
+  useEffect(() => {
+    if (!playing) return;
+    let cancelled = false;
+    let last = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      if (cancelled) return;
+      const dt = (now - last) / 1000;
+      last = now;
+      setPlaybackTimeSec((prev) => {
+        const next = prev + dt * playbackSpeed;
+        if (next >= roundDurationSec) {
+          setPlaying(false);
+          return roundDurationSec;
+        }
+        return next;
+      });
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [playing, playbackSpeed, roundDurationSec]);
+
+  const playbackState: PlaybackState | null = useMemo(() => {
+    if (renderMode !== "playback") return null;
+    return {
+      round: playbackRound,
+      currentTick:
+        playbackBounds.start +
+        Math.floor(playbackTimeSec * (data.tickrate || 64)),
+      roundStartTick: playbackBounds.start,
+      roundEndTick: playbackBounds.end,
+    };
+  }, [renderMode, playbackRound, playbackBounds, playbackTimeSec, data.tickrate]);
+
   useEffect(() => {
     setRoundFrom(minRound);
     setRoundTo(maxRound);
@@ -318,10 +401,26 @@ function HeatmapCanvasCard({
                 options={[
                   { value: "dots", label: "Dots" },
                   { value: "lines", label: "Lines" },
+                  { value: "playback", label: "Playback" },
                 ]}
                 value={renderMode}
               />
             </ControlBlock>
+
+            {renderMode === "playback" ? (
+              <PlaybackControls
+                allRounds={allRounds}
+                isPlaying={playing}
+                onRoundChange={setPlaybackRound}
+                onSeek={setPlaybackTimeSec}
+                onSpeedChange={setPlaybackSpeed}
+                onTogglePlay={() => setPlaying((p) => !p)}
+                playbackRound={playbackRound}
+                playbackSpeed={playbackSpeed}
+                playbackTimeSec={playbackTimeSec}
+                roundDurationSec={roundDurationSec}
+              />
+            ) : null}
 
             <ControlBlock label="Side">
               <SegmentedToggle
@@ -346,24 +445,26 @@ function HeatmapCanvasCard({
               />
             </ControlBlock>
 
-            <ControlBlock label={`Rounds (${roundFrom}-${roundTo})`}>
-              <div className="grid gap-2">
-                <RangeSlider
-                  label="from"
-                  max={maxRound}
-                  min={minRound}
-                  onChange={(v) => setRoundFrom(Math.min(v, roundTo))}
-                  value={roundFrom}
-                />
-                <RangeSlider
-                  label="to"
-                  max={maxRound}
-                  min={minRound}
-                  onChange={(v) => setRoundTo(Math.max(v, roundFrom))}
-                  value={roundTo}
-                />
-              </div>
-            </ControlBlock>
+            {renderMode !== "playback" ? (
+              <ControlBlock label={`Rounds (${roundFrom}-${roundTo})`}>
+                <div className="grid gap-2">
+                  <RangeSlider
+                    label="from"
+                    max={maxRound}
+                    min={minRound}
+                    onChange={(v) => setRoundFrom(Math.min(v, roundTo))}
+                    value={roundFrom}
+                  />
+                  <RangeSlider
+                    label="to"
+                    max={maxRound}
+                    min={minRound}
+                    onChange={(v) => setRoundTo(Math.max(v, roundFrom))}
+                    value={roundTo}
+                  />
+                </div>
+              </ControlBlock>
+            ) : null}
 
             <Separator />
 
@@ -383,6 +484,7 @@ function HeatmapCanvasCard({
               mapData_error={mapData.error}
               mapData_loading={mapData.isLoading}
               mapName={mapName}
+              playbackState={playbackState}
               renderMode={renderMode}
               roundFrom={roundFrom}
               roundTo={roundTo}
@@ -413,6 +515,7 @@ function HeatmapCanvas({
   mapData_error,
   mapData_loading,
   mapName,
+  playbackState,
   renderMode,
   roundFrom,
   roundTo,
@@ -425,6 +528,7 @@ function HeatmapCanvas({
   mapData_error: string | null;
   mapData_loading: boolean;
   mapName: string;
+  playbackState: PlaybackState | null;
   renderMode: RenderMode;
   roundFrom: number;
   roundTo: number;
@@ -494,7 +598,67 @@ function HeatmapCanvas({
 
     const playerColours = colourMap(data.players);
 
-    if (renderMode === "lines") {
+    if (renderMode === "playback" && playbackState) {
+      // Single-round time-scrubbing view: trail line + current marker
+      // per selected player, only for events up to the current tick.
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = "round";
+      for (const player of data.players) {
+        const key = playerKey(player) ?? player.external_user_id;
+        if (!selectedPlayers.has(key)) continue;
+        const colour =
+          colourBy === "side"
+            ? null
+            : playerColours.get(key) ?? "#9ca3af";
+
+        // Filter to the playback round and tick window.
+        const trail: PositionPoint[] = [];
+        for (const point of player.points) {
+          if (point.round !== playbackState.round) continue;
+          if (point.tick > playbackState.currentTick) continue;
+          if (sideFilter !== "all" && point.side !== sideFilter) continue;
+          trail.push(point);
+        }
+        if (trail.length === 0) continue;
+
+        // Pick the colour for trail (side-coloured by the latest sample).
+        const lastPoint = trail[trail.length - 1];
+        const trailColour =
+          colour ??
+          SIDE_COLOURS[lastPoint.side] ??
+          SIDE_COLOURS.unknown;
+
+        // Draw faded trail.
+        ctx.strokeStyle = withAlpha(trailColour, 0.45);
+        ctx.beginPath();
+        let started = false;
+        for (const point of trail) {
+          const [px, py] = worldToPixel(point, mapData, width, height);
+          if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        if (started) ctx.stroke();
+
+        // Draw current-position marker (hollow + filled).
+        const [hx, hy] = worldToPixel(lastPoint, mapData, width, height);
+        if (Number.isFinite(hx) && Number.isFinite(hy)) {
+          ctx.fillStyle = trailColour;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.85)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    } else if (renderMode === "lines") {
       // Per-(player, round) polylines. Break the line at round
       // boundaries — between rounds players teleport to spawn, so
       // connecting last-of-round-N to first-of-round-N+1 would draw
@@ -554,6 +718,7 @@ function HeatmapCanvas({
     colourBy,
     data,
     mapData,
+    playbackState,
     radarLoaded,
     renderMode,
     roundFrom,
@@ -584,6 +749,106 @@ function HeatmapCanvas({
       ) : null}
       {mapData_loading && mapData == null ? null : null}
       {!mapData && !mapData_loading && !mapData_error ? null : null}
+    </div>
+  );
+}
+
+function PlaybackControls({
+  allRounds,
+  isPlaying,
+  onRoundChange,
+  onSeek,
+  onSpeedChange,
+  onTogglePlay,
+  playbackRound,
+  playbackSpeed,
+  playbackTimeSec,
+  roundDurationSec,
+}: {
+  allRounds: number[];
+  isPlaying: boolean;
+  onRoundChange: (round: number) => void;
+  onSeek: (sec: number) => void;
+  onSpeedChange: (speed: number) => void;
+  onTogglePlay: () => void;
+  playbackRound: number;
+  playbackSpeed: number;
+  playbackTimeSec: number;
+  roundDurationSec: number;
+}) {
+  const clampedTime = Math.min(playbackTimeSec, roundDurationSec);
+  return (
+    <div className="grid gap-3 rounded-md border border-border bg-card/40 p-3">
+      <ControlBlock label="Round">
+        <div className="flex flex-wrap gap-1">
+          {allRounds.map((r) => {
+            const isActive = r === playbackRound;
+            return (
+              <button
+                aria-pressed={isActive}
+                className={cn(
+                  "rounded-sm border border-border px-2 py-1 text-xs",
+                  isActive
+                    ? "bg-accent text-accent-foreground"
+                    : "bg-card text-muted-foreground hover:text-foreground",
+                )}
+                key={r}
+                onClick={() => onRoundChange(r)}
+                type="button"
+              >
+                {r}
+              </button>
+            );
+          })}
+        </div>
+      </ControlBlock>
+
+      <ControlBlock
+        label={`Time within round (${clampedTime.toFixed(1)}s / ${roundDurationSec.toFixed(1)}s)`}
+      >
+        <div className="flex items-center gap-2">
+          <Button
+            aria-label="Restart"
+            onClick={() => onSeek(0)}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <Rewind className="size-3" />
+          </Button>
+          <Button
+            aria-label={isPlaying ? "Pause" : "Play"}
+            onClick={onTogglePlay}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            {isPlaying ? <Pause className="size-3" /> : <Play className="size-3" />}
+          </Button>
+          <input
+            className="flex-1 accent-foreground"
+            max={Math.max(roundDurationSec, 1)}
+            min={0}
+            onChange={(e) => onSeek(Number(e.target.value))}
+            step={0.05}
+            type="range"
+            value={clampedTime}
+          />
+        </div>
+      </ControlBlock>
+
+      <ControlBlock label="Speed">
+        <SegmentedToggle
+          onChange={onSpeedChange}
+          options={[
+            { value: 0.5, label: "0.5x" },
+            { value: 1, label: "1x" },
+            { value: 2, label: "2x" },
+            { value: 4, label: "4x" },
+          ]}
+          value={playbackSpeed}
+        />
+      </ControlBlock>
     </div>
   );
 }
@@ -670,7 +935,7 @@ function ControlBlock({
   );
 }
 
-function SegmentedToggle<T extends string>({
+function SegmentedToggle<T extends string | number>({
   onChange,
   options,
   value,
@@ -692,7 +957,7 @@ function SegmentedToggle<T extends string>({
                 ? "bg-accent text-accent-foreground"
                 : "text-muted-foreground hover:text-foreground",
             )}
-            key={opt.value}
+            key={String(opt.value)}
             onClick={() => onChange(opt.value)}
             type="button"
           >
