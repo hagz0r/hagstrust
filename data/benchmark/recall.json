@@ -1,0 +1,2203 @@
+{
+  "collection": "game_fingerprints__cs2__cs2_behavior_v2__per_match",
+  "points": 30,
+  "queries_evaluated": 30,
+  "recall_at_k": {
+    "1": 0.3333333333333333,
+    "3": 0.6,
+    "5": 0.7,
+    "10": 0.8
+  },
+  "per_query": [
+    {
+      "query_account": "8b0c21dd-487d-4854-a2fd-722180803bbf",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9875522,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9855243,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98041636,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97952765,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97702676,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97611547,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9735161,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9732389,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9722285,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9720516,
+          "same_player": true
+        }
+      ]
+    },
+    {
+      "query_account": "c87cbb5f-4e02-42b8-a066-6f8afeda306f",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97832215,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97708464,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97552276,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9735706,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.973197,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96982497,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9697981,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96808815,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9670545,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.96568394,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "742674f1-78b0-4076-b1be-27f83ef11169",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9650326,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9470047,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.941,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.939963,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.93839073,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9368792,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9341476,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9316923,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9316289,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.93018216,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "9d00cb62-d60d-4a3d-8416-e67a5d4bfd44",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97455144,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97453296,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.973197,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9712055,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97002864,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9677695,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.96654874,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.96481127,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96472734,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.964221,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "347040b6-084b-4c46-8fd9-55a226a0b3aa",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98190296,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9806565,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97971284,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97362536,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97211015,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97055346,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96957695,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9681327,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96809644,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.967478,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "890a7bc0-26cc-40c1-bce9-27f6ac4cf633",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98737913,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98373914,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9820461,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97817624,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9772836,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97611547,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97512805,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97507256,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.973165,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97308344,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "2db089fb-7b40-4b6e-a548-91533ca48bd2",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9829971,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9804732,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98038214,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97739565,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9762644,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9716159,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9713984,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9700792,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96893287,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.96809644,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "8b0c21dd-487d-4854-a2fd-722180803bbf",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98745716,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9873764,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98373914,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9824637,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9755257,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9748316,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9721719,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9720516,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9658222,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96444213,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "a16ce3f6-8645-4077-9af9-d4610e22f45c",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98091316,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9800267,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9794405,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97651035,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97507256,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9705703,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9688772,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9678431,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96637607,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96481127,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "347040b6-084b-4c46-8fd9-55a226a0b3aa",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9875997,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9806565,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.979025,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97639483,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97522277,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9748316,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9746437,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9732468,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97110754,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9709313,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "9d00cb62-d60d-4a3d-8416-e67a5d4bfd44",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98501885,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97971284,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9788139,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97739565,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9735241,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97301096,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97195286,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9712055,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9680886,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96660376,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "742674f1-78b0-4076-b1be-27f83ef11169",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": false
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9826106,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9800267,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97083515,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9690395,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.964221,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9617685,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96168846,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.95984286,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.95294076,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9515842,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "eb1616cc-2e91-441a-acfa-3c96052ef54d",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9536949,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.93770427,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9318327,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9113401,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9063858,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.90534526,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.903912,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.8878077,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.88442504,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.8841542,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "890a7bc0-26cc-40c1-bce9-27f6ac4cf633",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": false
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98038214,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9790233,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97639483,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9753245,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9722285,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97211015,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9712342,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9688707,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9686406,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96824336,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "2db089fb-7b40-4b6e-a548-91533ca48bd2",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.94681525,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.94233716,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.93732816,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.93222916,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9314101,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9313548,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.93017095,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.92827237,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.921992,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9210168,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "4ded750b-60dc-4fa3-a93e-f5817374d081",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": false
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98792243,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9855243,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97900957,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97536224,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97512805,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9735706,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9730973,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97202784,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9714972,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97077507,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "347040b6-084b-4c46-8fd9-55a226a0b3aa",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9860271,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98041636,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9788364,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97846746,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9765166,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97536224,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9732468,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9731002,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97308344,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9707784,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "2db089fb-7b40-4b6e-a548-91533ca48bd2",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9829971,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9735241,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9709313,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96919554,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9681439,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96738845,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9660101,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.962951,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9596505,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.958853,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "4ded750b-60dc-4fa3-a93e-f5817374d081",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9875997,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98745716,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9844784,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9826071,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98136157,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9803726,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97952765,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97817624,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9716159,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9712841,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "4ded750b-60dc-4fa3-a93e-f5817374d081",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9844784,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97964233,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9772836,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97522277,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9721719,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96685964,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96553206,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.965159,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96157825,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9600016,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "890a7bc0-26cc-40c1-bce9-27f6ac4cf633",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9873764,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98378706,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9820461,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98136157,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9798561,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9788364,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97702676,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9746437,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97362536,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97301096,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "a16ce3f6-8645-4077-9af9-d4610e22f45c",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": false
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9790233,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9772495,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97708464,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97453296,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.973165,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9730973,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9713252,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97055346,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97050494,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9695066,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "a16ce3f6-8645-4077-9af9-d4610e22f45c",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9860271,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98116535,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98025155,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9794405,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9735161,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97202784,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9711017,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97083515,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96862006,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96824336,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "eb1616cc-2e91-441a-acfa-3c96052ef54d",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9721916,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96738845,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.96563655,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9632743,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.96314085,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9581951,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.95523113,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9514395,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.94565755,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9435131,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "c87cbb5f-4e02-42b8-a066-6f8afeda306f",
+      "query_match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9567704,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9562782,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9552075,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.94711125,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.94577783,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9432699,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9424318,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9375901,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9375526,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.93675226,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "742674f1-78b0-4076-b1be-27f83ef11169",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": false
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98190296,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9803726,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9798561,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.979025,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9788139,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9772495,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9762644,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9759414,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9755257,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9753245,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "c87cbb5f-4e02-42b8-a066-6f8afeda306f",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9857911,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98501885,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98116535,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9804732,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9783465,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9765166,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97552276,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9714972,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97052306,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9698602,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "eb1616cc-2e91-441a-acfa-3c96052ef54d",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9721916,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97195286,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.96472734,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.958853,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9578812,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9562782,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9556234,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.95529383,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9536949,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9466698,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "9d00cb62-d60d-4a3d-8416-e67a5d4bfd44",
+      "query_match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+      "query_map": null,
+      "hits": {
+        "1": false,
+        "3": false,
+        "5": false,
+        "10": false
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98792243,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9857911,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9826106,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98091316,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.98025155,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97846746,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.97832215,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9769864,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9732389,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9712841,
+          "same_player": false
+        }
+      ]
+    },
+    {
+      "query_account": "8b0c21dd-487d-4854-a2fd-722180803bbf",
+      "query_match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+      "query_map": null,
+      "hits": {
+        "1": true,
+        "3": true,
+        "5": true,
+        "10": true
+      },
+      "top": [
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9875522,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.98737913,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.98378706,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "de0c01b8-41c7-4914-b724-ff02410ce825",
+          "score": 0.9826071,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.9824637,
+          "same_player": true
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97964233,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.97900957,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9783465,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "10eed7a6-f23f-4671-8a19-b990244cf168",
+          "score": 0.9769864,
+          "same_player": false
+        },
+        {
+          "name": null,
+          "match": "4070447d-f4d3-49af-918b-95ca43d158d7",
+          "score": 0.97651035,
+          "same_player": false
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,600 @@
+[
+  {
+    "series": "spirit-vs-vitality",
+    "url": "https://www.hltv.org/matches/2388128/spirit-vs-vitality-starladder-budapest-major-2025",
+    "rows": [
+      {
+        "nick": "donk",
+        "hltv_kills": 47,
+        "hltv_deaths": 40,
+        "parsed_kills": 49,
+        "parsed_deaths": 59,
+        "delta_kills": 2,
+        "delta_deaths": 19,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:18-23",
+          "de_nuke:14-20",
+          "de_dust2:17-16"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "tN1R",
+        "hltv_kills": 41,
+        "hltv_deaths": 37,
+        "parsed_kills": 39,
+        "parsed_deaths": 55,
+        "delta_kills": -2,
+        "delta_deaths": 18,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:20-21",
+          "de_nuke:14-20",
+          "de_dust2:5-14"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "sh1ro",
+        "hltv_kills": 33,
+        "hltv_deaths": 36,
+        "parsed_kills": 39,
+        "parsed_deaths": 51,
+        "delta_kills": 6,
+        "delta_deaths": 15,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:20-19",
+          "de_nuke:10-17",
+          "de_dust2:9-15"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "zweih",
+        "hltv_kills": 27,
+        "hltv_deaths": 44,
+        "parsed_kills": null,
+        "parsed_deaths": null,
+        "delta_kills": null,
+        "delta_deaths": null,
+        "status": "missing-in-db"
+      },
+      {
+        "nick": "chopper",
+        "hltv_kills": 23,
+        "hltv_deaths": 39,
+        "parsed_kills": null,
+        "parsed_deaths": null,
+        "delta_kills": null,
+        "delta_deaths": null,
+        "status": "missing-in-db"
+      },
+      {
+        "nick": "ropz",
+        "hltv_kills": 46,
+        "hltv_deaths": 31,
+        "parsed_kills": 62,
+        "parsed_deaths": 35,
+        "delta_kills": 16,
+        "delta_deaths": 4,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:29-13",
+          "de_nuke:23-13",
+          "de_dust2:10-9"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "ZywOo",
+        "hltv_kills": 43,
+        "hltv_deaths": 32,
+        "parsed_kills": 59,
+        "parsed_deaths": 39,
+        "delta_kills": 16,
+        "delta_deaths": 7,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:21-19",
+          "de_nuke:20-12",
+          "de_dust2:18-8"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "mezii",
+        "hltv_kills": 42,
+        "hltv_deaths": 36,
+        "parsed_kills": 50,
+        "parsed_deaths": 39,
+        "delta_kills": 8,
+        "delta_deaths": 3,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:20-16",
+          "de_nuke:15-15",
+          "de_dust2:15-8"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "flameZ",
+        "hltv_kills": 38,
+        "hltv_deaths": 38,
+        "parsed_kills": 42,
+        "parsed_deaths": 44,
+        "delta_kills": 4,
+        "delta_deaths": 6,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:15-15",
+          "de_nuke:15-17",
+          "de_dust2:12-12"
+        ],
+        "status": "diff"
+      },
+      {
+        "nick": "apEX",
+        "hltv_kills": 27,
+        "hltv_deaths": 35,
+        "parsed_kills": 54,
+        "parsed_deaths": 42,
+        "delta_kills": 27,
+        "delta_deaths": 7,
+        "rounds": 70,
+        "maps": [
+          "de_mirage:18-19",
+          "de_nuke:16-13",
+          "de_dust2:20-10"
+        ],
+        "status": "diff"
+      }
+    ]
+  },
+  {
+    "series": "faze-vs-spirit",
+    "url": "https://www.hltv.org/matches/2388102/faze-vs-spirit-starladder-budapest-major-2025",
+    "rows": [
+      {
+        "nick": "Twistzz",
+        "hltv_kills": 10,
+        "hltv_deaths": 14,
+        "parsed_kills": 10,
+        "parsed_deaths": 14,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:10-14"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "jcobbb",
+        "hltv_kills": 7,
+        "hltv_deaths": 13,
+        "parsed_kills": 7,
+        "parsed_deaths": 13,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:7-13"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "broky",
+        "hltv_kills": 6,
+        "hltv_deaths": 12,
+        "parsed_kills": 7,
+        "parsed_deaths": 13,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:7-13"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "karrigan",
+        "hltv_kills": 6,
+        "hltv_deaths": 14,
+        "parsed_kills": 6,
+        "parsed_deaths": 14,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:6-14"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "frozen",
+        "hltv_kills": 5,
+        "hltv_deaths": 15,
+        "parsed_kills": 5,
+        "parsed_deaths": 15,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:5-15"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "donk",
+        "hltv_kills": 18,
+        "hltv_deaths": 7,
+        "parsed_kills": 18,
+        "parsed_deaths": 7,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:18-7"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "chopper",
+        "hltv_kills": 16,
+        "hltv_deaths": 6,
+        "parsed_kills": 16,
+        "parsed_deaths": 6,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:16-6"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "sh1ro",
+        "hltv_kills": 14,
+        "hltv_deaths": 7,
+        "parsed_kills": 14,
+        "parsed_deaths": 6,
+        "delta_kills": 0,
+        "delta_deaths": -1,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:14-6"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "zweih",
+        "hltv_kills": 9,
+        "hltv_deaths": 7,
+        "parsed_kills": 10,
+        "parsed_deaths": 8,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:10-8"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "tN1R",
+        "hltv_kills": 11,
+        "hltv_deaths": 8,
+        "parsed_kills": 11,
+        "parsed_deaths": 8,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 18,
+        "maps": [
+          "de_dust2:11-8"
+        ],
+        "status": "ok"
+      }
+    ]
+  },
+  {
+    "series": "spirit-vs-liquid",
+    "url": "https://www.hltv.org/matches/2388093/spirit-vs-liquid-starladder-budapest-major-2025",
+    "rows": [
+      {
+        "nick": "donk",
+        "hltv_kills": 30,
+        "hltv_deaths": 11,
+        "parsed_kills": 30,
+        "parsed_deaths": 11,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:30-11"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "sh1ro",
+        "hltv_kills": 24,
+        "hltv_deaths": 9,
+        "parsed_kills": 24,
+        "parsed_deaths": 8,
+        "delta_kills": 0,
+        "delta_deaths": -1,
+        "rounds": 21,
+        "maps": [
+          "de_train:24-8"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "tN1R",
+        "hltv_kills": 12,
+        "hltv_deaths": 12,
+        "parsed_kills": 12,
+        "parsed_deaths": 12,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:12-12"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "chopper",
+        "hltv_kills": 7,
+        "hltv_deaths": 10,
+        "parsed_kills": 7,
+        "parsed_deaths": 10,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:7-10"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "zweih",
+        "hltv_kills": 11,
+        "hltv_deaths": 15,
+        "parsed_kills": 11,
+        "parsed_deaths": 15,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:11-15"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "ultimate",
+        "hltv_kills": 14,
+        "hltv_deaths": 16,
+        "parsed_kills": 14,
+        "parsed_deaths": 16,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:14-16"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "EliGE",
+        "hltv_kills": 9,
+        "hltv_deaths": 16,
+        "parsed_kills": 9,
+        "parsed_deaths": 16,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:9-16"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "siuhy",
+        "hltv_kills": 12,
+        "hltv_deaths": 18,
+        "parsed_kills": 12,
+        "parsed_deaths": 18,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:12-18"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "NertZ",
+        "hltv_kills": 13,
+        "hltv_deaths": 18,
+        "parsed_kills": 13,
+        "parsed_deaths": 18,
+        "delta_kills": 0,
+        "delta_deaths": 0,
+        "rounds": 21,
+        "maps": [
+          "de_train:13-18"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "NAF",
+        "hltv_kills": 8,
+        "hltv_deaths": 16,
+        "parsed_kills": null,
+        "parsed_deaths": null,
+        "delta_kills": null,
+        "delta_deaths": null,
+        "status": "missing-in-db"
+      }
+    ]
+  },
+  {
+    "series": "spirit-vs-falcons",
+    "url": "https://www.hltv.org/matches/2387504/spirit-vs-falcons-blast-rivals-2025-season-2",
+    "rows": [
+      {
+        "nick": "sh1ro",
+        "hltv_kills": 33,
+        "hltv_deaths": 23,
+        "parsed_kills": 34,
+        "parsed_deaths": 24,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:20-15",
+          "de_nuke:14-9"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "donk",
+        "hltv_kills": 31,
+        "hltv_deaths": 36,
+        "parsed_kills": 32,
+        "parsed_deaths": 37,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:21-21",
+          "de_nuke:11-16"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "zweih",
+        "hltv_kills": 27,
+        "hltv_deaths": 36,
+        "parsed_kills": 28,
+        "parsed_deaths": 36,
+        "delta_kills": 1,
+        "delta_deaths": 0,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:13-21",
+          "de_nuke:15-15"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "chopper",
+        "hltv_kills": 26,
+        "hltv_deaths": 38,
+        "parsed_kills": 27,
+        "parsed_deaths": 39,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:18-25",
+          "de_nuke:9-14"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "tN1R",
+        "hltv_kills": 29,
+        "hltv_deaths": 39,
+        "parsed_kills": 30,
+        "parsed_deaths": 39,
+        "delta_kills": 1,
+        "delta_deaths": 0,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:13-22",
+          "de_nuke:17-17"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "m0NESY",
+        "hltv_kills": 45,
+        "hltv_deaths": 27,
+        "parsed_kills": 47,
+        "parsed_deaths": 29,
+        "delta_kills": 2,
+        "delta_deaths": 2,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:27-18",
+          "de_nuke:20-11"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "NiKo",
+        "hltv_kills": 35,
+        "hltv_deaths": 27,
+        "parsed_kills": 36,
+        "parsed_deaths": 28,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:19-15",
+          "de_nuke:17-13"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "kyousuke",
+        "hltv_kills": 43,
+        "hltv_deaths": 31,
+        "parsed_kills": 44,
+        "parsed_deaths": 32,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:32-18",
+          "de_nuke:12-14"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "TeSeS",
+        "hltv_kills": 26,
+        "hltv_deaths": 27,
+        "parsed_kills": 27,
+        "parsed_deaths": 28,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:14-15",
+          "de_nuke:13-13"
+        ],
+        "status": "ok"
+      },
+      {
+        "nick": "kyxsan",
+        "hltv_kills": 21,
+        "hltv_deaths": 34,
+        "parsed_kills": 22,
+        "parsed_deaths": 35,
+        "delta_kills": 1,
+        "delta_deaths": 1,
+        "rounds": 50,
+        "maps": [
+          "de_dust2:13-20",
+          "de_nuke:9-15"
+        ],
+        "status": "ok"
+      }
+    ]
+  }
+]
