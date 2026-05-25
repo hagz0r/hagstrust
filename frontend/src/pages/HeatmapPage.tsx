@@ -27,6 +27,7 @@ import { useApiResource } from "@/hooks/useApiResource";
 import { cn } from "@/lib/utils";
 
 type SideFilter = "all" | "ct" | "t";
+type RenderMode = "dots" | "lines";
 
 const SIDE_COLOURS: Record<string, string> = {
   ct: "#60a5fa", // sky-400
@@ -259,6 +260,7 @@ function HeatmapCanvasCard({
   const [roundTo, setRoundTo] = useState(maxRound);
   const [sideFilter, setSideFilter] = useState<SideFilter>("all");
   const [colourBy, setColourBy] = useState<"side" | "player">("side");
+  const [renderMode, setRenderMode] = useState<RenderMode>("dots");
 
   useEffect(() => {
     setRoundFrom(minRound);
@@ -310,6 +312,17 @@ function HeatmapCanvasCard({
       <CardContent className="grid gap-5">
         <div className="grid gap-5 xl:grid-cols-[280px_1fr]">
           <div className="grid gap-4">
+            <ControlBlock label="Render">
+              <SegmentedToggle
+                onChange={setRenderMode}
+                options={[
+                  { value: "dots", label: "Dots" },
+                  { value: "lines", label: "Lines" },
+                ]}
+                value={renderMode}
+              />
+            </ControlBlock>
+
             <ControlBlock label="Side">
               <SegmentedToggle
                 onChange={setSideFilter}
@@ -370,6 +383,7 @@ function HeatmapCanvasCard({
               mapData_error={mapData.error}
               mapData_loading={mapData.isLoading}
               mapName={mapName}
+              renderMode={renderMode}
               roundFrom={roundFrom}
               roundTo={roundTo}
               selectedPlayers={selectedPlayers}
@@ -399,6 +413,7 @@ function HeatmapCanvas({
   mapData_error,
   mapData_loading,
   mapName,
+  renderMode,
   roundFrom,
   roundTo,
   selectedPlayers,
@@ -410,6 +425,7 @@ function HeatmapCanvas({
   mapData_error: string | null;
   mapData_loading: boolean;
   mapName: string;
+  renderMode: RenderMode;
   roundFrom: number;
   roundTo: number;
   selectedPlayers: Set<string>;
@@ -476,32 +492,70 @@ function HeatmapCanvas({
       }
     }
 
-    // Apply a per-point dot.
     const playerColours = colourMap(data.players);
-    const filtered = filterPoints({
-      players: data.players,
-      roundFrom,
-      roundTo,
-      selectedPlayers,
-      sideFilter,
-    });
-    for (const { player, point } of filtered) {
-      const [px, py] = worldToPixel(point, mapData, width, height);
-      if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-      const colour =
-        colourBy === "side"
-          ? SIDE_COLOURS[point.side] ?? SIDE_COLOURS.unknown
-          : playerColours.get(playerKey(player) ?? "") ?? "#9ca3af";
-      ctx.fillStyle = withAlpha(colour, 0.5);
-      ctx.beginPath();
-      ctx.arc(px, py, 2.0, 0, Math.PI * 2);
-      ctx.fill();
+
+    if (renderMode === "lines") {
+      // Per-(player, round) polylines. Break the line at round
+      // boundaries — between rounds players teleport to spawn, so
+      // connecting last-of-round-N to first-of-round-N+1 would draw
+      // a meaningless straight line across the map.
+      const segments = buildSegments({
+        players: data.players,
+        roundFrom,
+        roundTo,
+        selectedPlayers,
+        sideFilter,
+      });
+      ctx.lineWidth = 1.4;
+      ctx.lineJoin = "round";
+      for (const segment of segments) {
+        const colour =
+          colourBy === "side"
+            ? SIDE_COLOURS[segment.side] ?? SIDE_COLOURS.unknown
+            : playerColours.get(playerKey(segment.player) ?? "") ?? "#9ca3af";
+        ctx.strokeStyle = withAlpha(colour, 0.55);
+        ctx.beginPath();
+        let started = false;
+        for (const point of segment.points) {
+          const [px, py] = worldToPixel(point, mapData, width, height);
+          if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else {
+            ctx.lineTo(px, py);
+          }
+        }
+        if (started) ctx.stroke();
+      }
+    } else {
+      // Default: dot per sample (heatmap-style density).
+      const filtered = filterPoints({
+        players: data.players,
+        roundFrom,
+        roundTo,
+        selectedPlayers,
+        sideFilter,
+      });
+      for (const { player, point } of filtered) {
+        const [px, py] = worldToPixel(point, mapData, width, height);
+        if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+        const colour =
+          colourBy === "side"
+            ? SIDE_COLOURS[point.side] ?? SIDE_COLOURS.unknown
+            : playerColours.get(playerKey(player) ?? "") ?? "#9ca3af";
+        ctx.fillStyle = withAlpha(colour, 0.5);
+        ctx.beginPath();
+        ctx.arc(px, py, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }, [
     colourBy,
     data,
     mapData,
     radarLoaded,
+    renderMode,
     roundFrom,
     roundTo,
     selectedPlayers,
@@ -709,6 +763,57 @@ function totalPointCount(data: MatchPositionsResponse): number {
   let total = 0;
   for (const player of data.players) total += player.points.length;
   return total;
+}
+
+function buildSegments({
+  players,
+  roundFrom,
+  roundTo,
+  selectedPlayers,
+  sideFilter,
+}: {
+  players: PositionPlayer[];
+  roundFrom: number;
+  roundTo: number;
+  selectedPlayers: Set<string>;
+  sideFilter: SideFilter;
+}): {
+  player: PositionPlayer;
+  round: number | null;
+  side: string;
+  points: PositionPoint[];
+}[] {
+  const out: {
+    player: PositionPlayer;
+    round: number | null;
+    side: string;
+    points: PositionPoint[];
+  }[] = [];
+  for (const player of players) {
+    const key = playerKey(player) ?? player.external_user_id;
+    if (!selectedPlayers.has(key)) continue;
+    // Bucket the player's points by (round, side) so a side-switch
+    // inside the same round also breaks the trail.
+    const buckets = new Map<string, { round: number | null; side: string; points: PositionPoint[] }>();
+    for (const point of player.points) {
+      if (sideFilter !== "all" && point.side !== sideFilter) continue;
+      if (point.round != null && (point.round < roundFrom || point.round > roundTo)) {
+        continue;
+      }
+      const bucketKey = `${point.round ?? "?"}|${point.side}`;
+      let bucket = buckets.get(bucketKey);
+      if (bucket == null) {
+        bucket = { round: point.round, side: point.side, points: [] };
+        buckets.set(bucketKey, bucket);
+      }
+      bucket.points.push(point);
+    }
+    for (const bucket of buckets.values()) {
+      if (bucket.points.length < 2) continue;
+      out.push({ player, ...bucket });
+    }
+  }
+  return out;
 }
 
 function filterPoints({
