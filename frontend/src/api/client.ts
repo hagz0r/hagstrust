@@ -13,6 +13,9 @@ import type {
   JobPlayersResponse,
   JobStatusResponse,
   LinkedCandidatesResponse,
+  MapData,
+  MatchListResponse,
+  MatchPositionsResponse,
   SimilaritySearchRequest,
   SimilaritySearchResponse,
 } from "./types";
@@ -150,6 +153,28 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
         { method: "POST", body: JSON.stringify(payload) },
         signal,
       ),
+
+    listMatches: (signal) =>
+      request<MatchListResponse>(baseUrl, "/v1/matches", { method: "GET" }, signal),
+
+    getMatchPositions: (matchId: string, signal) =>
+      request<MatchPositionsResponse>(
+        baseUrl,
+        `/v1/matches/${encodeSegment(matchId)}/positions`,
+        { method: "GET" },
+        signal,
+      ),
+
+    getMapData: (mapName: string, signal) =>
+      request<MapData>(
+        baseUrl,
+        `/v1/maps/${encodeSegment(mapName)}/data`,
+        { method: "GET" },
+        signal,
+      ),
+
+    mapRadarUrl: (mapName: string) =>
+      `${baseUrl}/v1/maps/${encodeSegment(mapName)}/radar.png`,
 
     getJobStatus: (jobId: string, signal) =>
       request<JobStatusResponse>(

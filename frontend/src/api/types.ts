@@ -248,6 +248,55 @@ export type JobEventFrame =
   | { type: "heartbeat" }
   | { type: "error"; message: string };
 
+export type MatchListItem = {
+  match_id: string;
+  external_match_id: string;
+  map_name: string | null;
+  total_rounds: number | null;
+  started_at: string | null;
+  has_source_demo: boolean;
+};
+
+export type MatchListResponse = {
+  matches: MatchListItem[];
+  count: number;
+};
+
+export type PositionPoint = {
+  tick: number;
+  round: number | null;
+  side: string;
+  x: number;
+  y: number;
+};
+
+export type PositionPlayer = {
+  account_id: string | null;
+  canonical_name: string | null;
+  external_user_id: string;
+  team_name: string | null;
+  display_name_from_demo: string | null;
+  points: PositionPoint[];
+};
+
+export type MatchPositionsResponse = {
+  match_id: string;
+  external_match_id: string;
+  map_name: string | null;
+  total_rounds: number | null;
+  downsample_every: number;
+  players: PositionPlayer[];
+};
+
+export type MapData = {
+  map_name: string;
+  pos_x: number;
+  pos_y: number;
+  scale: number;
+  rotate: number;
+  zoom: number;
+};
+
 export type ApiClient = {
   health(signal?: AbortSignal): Promise<HealthResponse>;
   listGames(signal?: AbortSignal): Promise<GamesListResponse>;
@@ -277,6 +326,13 @@ export type ApiClient = {
     payload: AnalyzeFromUrlsRequest,
     signal?: AbortSignal,
   ): Promise<AnalyzeJobCreatedResponse>;
+  listMatches(signal?: AbortSignal): Promise<MatchListResponse>;
+  getMatchPositions(
+    matchId: string,
+    signal?: AbortSignal,
+  ): Promise<MatchPositionsResponse>;
+  getMapData(mapName: string, signal?: AbortSignal): Promise<MapData>;
+  mapRadarUrl(mapName: string): string;
   getJobStatus(
     jobId: string,
     signal?: AbortSignal,

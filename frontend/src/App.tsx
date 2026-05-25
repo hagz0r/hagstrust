@@ -4,6 +4,7 @@ import { AdaptersPage } from "@/pages/AdaptersPage";
 import { AnalyzePage } from "@/pages/AnalyzePage";
 import { BatchesPage } from "@/pages/BatchesPage";
 import { CandidatesPage } from "@/pages/CandidatesPage";
+import { HeatmapPage } from "@/pages/HeatmapPage";
 import { apiClient } from "@/api/client";
 import { useApiResource } from "@/hooks/useApiResource";
 import { useHashRoute } from "@/lib/hashRoute";
@@ -31,6 +32,7 @@ export function App() {
       view={view}
     >
       {view === "analyze" ? <AnalyzePage /> : null}
+      {view === "heatmap" ? <HeatmapPage /> : null}
       {view === "adapters" ? <AdaptersPage /> : null}
       {view === "batches" ? <BatchesPage /> : null}
       {view === "candidates" ? <CandidatesPage /> : null}
