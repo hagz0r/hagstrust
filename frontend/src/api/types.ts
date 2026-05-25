@@ -285,6 +285,9 @@ export type MatchPositionsResponse = {
   map_name: string | null;
   total_rounds: number | null;
   downsample_every: number;
+  tickrate: number;
+  round_start_ticks: Record<string, number>;
+  round_end_ticks: Record<string, number>;
   players: PositionPlayer[];
 };
 
