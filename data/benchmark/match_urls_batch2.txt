@@ -1,0 +1,37 @@
+# Batch 2: 22 additional matches to expand benchmark coverage.
+# Picked for: more matches per existing players (Vitality, Falcons, Spirit),
+# new well-known rosters (NAVI, MOUZ, MongolZ, Aurora, GamerLegion, HEROIC).
+
+# Vitality (more matches for ZywOo / apEX / ropz / flameZ / mezii)
+https://www.hltv.org/matches/2388130/vitality-vs-faze-starladder-budapest-major-2025
+https://www.hltv.org/matches/2388124/vitality-vs-the-mongolz-starladder-budapest-major-2025
+https://www.hltv.org/matches/2380002/vitality-vs-astralis-blast-open-lisbon-2025
+https://www.hltv.org/matches/2378915/vitality-vs-the-mongolz-iem-katowice-2025
+https://www.hltv.org/matches/2384385/the-mongolz-vs-vitality-esports-world-cup-2025
+https://www.hltv.org/matches/2382619/vitality-vs-the-mongolz-blasttv-austin-major-2025
+https://www.hltv.org/matches/2380076/vitality-vs-the-mongolz-esl-pro-league-season-21
+
+# G2 + Falcons (m0NESY / NiKo / huNter-)
+https://www.hltv.org/matches/2383824/g2-vs-vitality-astralis-winner-iem-cologne-2025
+https://www.hltv.org/matches/2384304/g2-vs-falcons-esports-world-cup-2025
+https://www.hltv.org/matches/2388123/g2-vs-falcons-starladder-budapest-major-2025
+https://www.hltv.org/matches/2381332/falcons-vs-g2-pgl-bucharest-2025
+https://www.hltv.org/matches/2381760/falcons-vs-natus-vincere-iem-melbourne-2025
+
+# MOUZ
+https://www.hltv.org/matches/2384150/mouz-vs-astralis-blast-bounty-2025-season-2-finals
+https://www.hltv.org/matches/2388126/mouz-vs-faze-starladder-budapest-major-2025
+
+# MongolZ vs Aurora — same two rosters across 3 events, great cross-match data
+https://www.hltv.org/matches/2384388/the-mongolz-vs-aurora-esports-world-cup-2025
+https://www.hltv.org/matches/2386808/aurora-vs-the-mongolz-thunderpick-world-championship-2025
+https://www.hltv.org/matches/2382244/the-mongolz-vs-aurora-pgl-astana-2025
+
+# FaZe + NAVI + Heroic
+https://www.hltv.org/matches/2382428/faze-vs-heroic-blasttv-austin-major-2025-stage-2
+https://www.hltv.org/matches/2382687/faze-vs-heroic-iem-dallas-2025
+https://www.hltv.org/matches/2383839/faze-vs-natus-vincere-iem-cologne-2025
+
+# GamerLegion + paiN
+https://www.hltv.org/matches/2387349/gamerlegion-vs-aurora-pgl-masters-bucharest-2025
+https://www.hltv.org/matches/2387320/gamerlegion-vs-pain-pgl-masters-bucharest-2025
