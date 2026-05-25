@@ -10,10 +10,16 @@ import pandas as pd
 from hagstrust.adapters.base import AdapterCapabilities, RawArtifact
 from hagstrust.adapters.cs2.features import (
     CS2_FEATURE_SPEC_V2,
+    CS2_FEATURE_SPEC_V3,
     PISTOL_WEAPON_HINTS,
     RIFLE_WEAPON_HINTS,
     SNIPER_WEAPON_HINTS,
 )
+
+# Single switch for the active CS2 feature spec — flip this to roll a new
+# fingerprint version through the pipeline (jobs runner / vector indexer
+# pick it up via `CS2_FEATURE_SPEC.feature_version`).
+CS2_FEATURE_SPEC = CS2_FEATURE_SPEC_V3
 from hagstrust.core.canonical import (
     CanonicalEvent,
     CanonicalEventType,
@@ -149,7 +155,7 @@ def _euclidean(
 class CS2Adapter:
     adapter_version: str = "cs2_adapter.v1"
     game_key: str = "cs2"
-    feature_version: str = CS2_FEATURE_SPEC_V2.feature_version
+    feature_version: str = CS2_FEATURE_SPEC.feature_version
     capabilities: AdapterCapabilities = AdapterCapabilities(
         supports_batch_artifacts=True,
         supports_lazy_fetch=False,
@@ -450,7 +456,7 @@ class CS2Adapter:
                     platform_key=bundle.platform_key,
                     external_user_id=external_user_id,
                     match_external_id=bundle.match_external_id,
-                    feature_version=CS2_FEATURE_SPEC_V2.feature_version,
+                    feature_version=CS2_FEATURE_SPEC.feature_version,
                     scope=FeatureScope.PLAYER_MATCH,
                     values=values,
                     completeness_score=bundle.completeness_score,
@@ -464,18 +470,18 @@ class CS2Adapter:
             raise ValueError("at least one feature set is required")
         first = features[0]
         values = self._average_feature_values(
-            features, CS2_FEATURE_SPEC_V2.ordered_names
+            features, CS2_FEATURE_SPEC.ordered_names
         )
         values["consistency.match_to_match_variance"] = self._match_to_match_variance(
             features
         )
-        vector = tuple(CS2_FEATURE_SPEC_V2.vectorize(values))
+        vector = tuple(CS2_FEATURE_SPEC.vectorize(values))
         return FingerprintVector(
             tenant_id=first.tenant_id,
             game_key=first.game_key,
             platform_key=first.platform_key,
             external_user_id=first.external_user_id,
-            feature_version=CS2_FEATURE_SPEC_V2.feature_version,
+            feature_version=CS2_FEATURE_SPEC.feature_version,
             vector=vector,
             sample_count=sum(feature.sample_count for feature in features),
             completeness_score=sum(feature.completeness_score for feature in features)
@@ -488,7 +494,7 @@ class CS2Adapter:
             raise ValueError("at least one feature set is required")
         first = features[0]
         values = self._average_feature_values(
-            features, CS2_FEATURE_SPEC_V2.ordered_names
+            features, CS2_FEATURE_SPEC.ordered_names
         )
         values["consistency.match_to_match_variance"] = self._match_to_match_variance(
             features
@@ -1007,14 +1013,25 @@ class CS2Adapter:
         self, view_samples: list[CanonicalEvent], total_rounds: int
     ) -> dict[str, float]:
         del total_rounds
+        zero_features = {
+            "aim.yaw_delta_mean": 0.0,
+            "aim.yaw_delta_std": 0.0,
+            "aim.pitch_delta_mean": 0.0,
+            "aim.pitch_delta_std": 0.0,
+            "aim.flick_rate": 0.0,
+            "aim.yaw_delta_p25": 0.0,
+            "aim.yaw_delta_p50": 0.0,
+            "aim.yaw_delta_p75": 0.0,
+            "aim.yaw_delta_p90": 0.0,
+            "aim.yaw_delta_p99": 0.0,
+            "aim.pitch_delta_p25": 0.0,
+            "aim.pitch_delta_p50": 0.0,
+            "aim.pitch_delta_p75": 0.0,
+            "aim.pitch_delta_p90": 0.0,
+            "aim.pitch_delta_p99": 0.0,
+        }
         if len(view_samples) < 2:
-            return {
-                "aim.yaw_delta_mean": 0.0,
-                "aim.yaw_delta_std": 0.0,
-                "aim.pitch_delta_mean": 0.0,
-                "aim.pitch_delta_std": 0.0,
-                "aim.flick_rate": 0.0,
-            }
+            return zero_features
         ordered = sorted(view_samples, key=lambda event: event.tick or 0)
         yaw_deltas: list[float] = []
         pitch_deltas: list[float] = []
@@ -1024,6 +1041,9 @@ class CS2Adapter:
                 yaw_deltas.append(delta)
             if previous.pitch is not None and current.pitch is not None:
                 pitch_deltas.append(abs(current.pitch - previous.pitch))
+
+        yaw_pct = self._percentiles(yaw_deltas, (25, 50, 75, 90, 99))
+        pitch_pct = self._percentiles(pitch_deltas, (25, 50, 75, 90, 99))
         return {
             "aim.yaw_delta_mean": self._mean(yaw_deltas),
             "aim.yaw_delta_std": self._std(yaw_deltas),
@@ -1032,7 +1052,44 @@ class CS2Adapter:
             "aim.flick_rate": _safe_ratio(
                 sum(1 for delta in yaw_deltas if delta >= 45.0), len(yaw_deltas)
             ),
+            "aim.yaw_delta_p25": yaw_pct[0],
+            "aim.yaw_delta_p50": yaw_pct[1],
+            "aim.yaw_delta_p75": yaw_pct[2],
+            "aim.yaw_delta_p90": yaw_pct[3],
+            "aim.yaw_delta_p99": yaw_pct[4],
+            "aim.pitch_delta_p25": pitch_pct[0],
+            "aim.pitch_delta_p50": pitch_pct[1],
+            "aim.pitch_delta_p75": pitch_pct[2],
+            "aim.pitch_delta_p90": pitch_pct[3],
+            "aim.pitch_delta_p99": pitch_pct[4],
         }
+
+    @staticmethod
+    def _percentiles(values: list[float], qs: tuple[int, ...]) -> list[float]:
+        """Linear-interpolated percentile, returning 0.0 for empty input.
+
+        Avoids the numpy dependency for what is a single-list operation. `qs`
+        contains integer percentile points (0–100); the result preserves
+        order, so callers can unpack positionally.
+        """
+        if not values:
+            return [0.0] * len(qs)
+        ordered = sorted(values)
+        n = len(ordered)
+        out: list[float] = []
+        for q in qs:
+            if q <= 0:
+                out.append(ordered[0])
+                continue
+            if q >= 100:
+                out.append(ordered[-1])
+                continue
+            position = (q / 100.0) * (n - 1)
+            lower = int(position)
+            upper = min(lower + 1, n - 1)
+            frac = position - lower
+            out.append(ordered[lower] * (1.0 - frac) + ordered[upper] * frac)
+        return out
 
     def _movement_features(
         self, position_samples: list[CanonicalEvent]
@@ -1093,7 +1150,7 @@ class CS2Adapter:
         if len(features) < 2:
             return 0.0
         normalized_stds: list[float] = []
-        for field_def in CS2_FEATURE_SPEC_V2.fields:
+        for field_def in CS2_FEATURE_SPEC.fields:
             if field_def.name == "consistency.match_to_match_variance":
                 continue
             if field_def.lower_bound is None or field_def.upper_bound is None:

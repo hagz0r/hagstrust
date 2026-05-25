@@ -54,6 +54,31 @@ CS2_FEATURE_SPEC_V2 = FeatureSpec(
     ),
 )
 
+# v3 = v2 + aim distribution-shape features.
+# Hypothesis: the *shape* of a player's mouse-movement distribution (long
+# tails from occasional flicks, wide spread, etc.) is more individual than
+# mean+std alone. Each player's percentile profile is biometric-like — your
+# 99th-percentile flick magnitude is a stable habit. Adds 10 dims (5
+# percentiles × yaw + pitch) on top of v2's 36 → 46 dims total.
+CS2_FEATURE_SPEC_V3 = FeatureSpec(
+    name="cs2_behavior",
+    game_key="cs2",
+    version="v3",
+    fields=(
+        *CS2_FEATURE_SPEC_V2.fields,
+        FeatureField("aim.yaw_delta_p25", "float", 0.0, lower_bound=0.0, upper_bound=10.0),
+        FeatureField("aim.yaw_delta_p50", "float", 0.0, lower_bound=0.0, upper_bound=20.0),
+        FeatureField("aim.yaw_delta_p75", "float", 0.0, lower_bound=0.0, upper_bound=40.0),
+        FeatureField("aim.yaw_delta_p90", "float", 0.0, lower_bound=0.0, upper_bound=80.0),
+        FeatureField("aim.yaw_delta_p99", "float", 0.0, lower_bound=0.0, upper_bound=180.0),
+        FeatureField("aim.pitch_delta_p25", "float", 0.0, lower_bound=0.0, upper_bound=5.0),
+        FeatureField("aim.pitch_delta_p50", "float", 0.0, lower_bound=0.0, upper_bound=10.0),
+        FeatureField("aim.pitch_delta_p75", "float", 0.0, lower_bound=0.0, upper_bound=20.0),
+        FeatureField("aim.pitch_delta_p90", "float", 0.0, lower_bound=0.0, upper_bound=45.0),
+        FeatureField("aim.pitch_delta_p99", "float", 0.0, lower_bound=0.0, upper_bound=90.0),
+    ),
+)
+
 RIFLE_WEAPON_HINTS = ("ak47", "m4a1", "m4a4", "galil", "famas", "aug", "sg556")
 SNIPER_WEAPON_HINTS = ("awp", "ssg08", "scar20", "g3sg1")
 PISTOL_WEAPON_HINTS = (
