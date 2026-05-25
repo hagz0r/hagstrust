@@ -59,3 +59,6 @@ data/benchmark/download_status.json
 data/benchmark/_hltv_page.html
 data/benchmark/REPORT.md
 data/benchmark/*.png
+
+# Position-cache parquet files (regeneratable from the source .dem).
+data/cache/
