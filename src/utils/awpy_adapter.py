@@ -17,18 +17,58 @@ class ParsedDemo:
     damages: pd.DataFrame
 
 
+_STEAMID_COLUMN_HINTS = ("steamid",)
+
+
+def _preserve_steamid_precision(frame: pd.DataFrame) -> pd.DataFrame:
+    """Pin SteamID-like columns to nullable Int64 before pandas float-coerces.
+
+    SteamID64 values (~7.6e16) exceed float64's exact-integer range (2^53),
+    so the moment pandas downcasts an int column to float (which it does
+    automatically when the column contains NaN), the last 1-2 digits round
+    to whatever float64 can represent — silently corrupting every value.
+    The damage is irreversible after the fact.
+
+    We prevent it: any column whose name contains "steamid" gets cast to
+    pandas' nullable `Int64` immediately. Nullable Int64 preserves NaN as
+    `pd.NA` and the integer values exactly, so downstream code (kills →
+    accounts join, fingerprint indexing, etc.) sees real Steam IDs.
+
+    If the column is already float64 (e.g. the awpy frame arrived
+    pre-corrupted), we leave it as-is — `_build_name_to_steamid` /
+    `_repair_steamid_columns` still has a chance to recover via name
+    lookup. We don't want to "lock in" a corrupted value as Int64.
+    """
+    if frame.empty:
+        return frame
+    for col in frame.columns:
+        if any(hint in col.lower() for hint in _STEAMID_COLUMN_HINTS):
+            series = frame[col]
+            if pd.api.types.is_integer_dtype(series):
+                frame[col] = series.astype("Int64")
+    return frame
+
+
 def _to_pandas(value: Any) -> pd.DataFrame:
     if value is None:
         return pd.DataFrame()
     if isinstance(value, pd.DataFrame):
-        return value.copy()
-    if hasattr(value, "to_pandas"):
-        return value.to_pandas()
-    if isinstance(value, list):
-        return pd.DataFrame(value)
-    if isinstance(value, dict):
-        return pd.DataFrame(value)
-    return pd.DataFrame()
+        df = value.copy()
+    elif hasattr(value, "to_pandas"):
+        # polars: use_pyarrow_extension_array=True keeps Int64 → Int64 (nullable)
+        # instead of degrading to float64-with-NaN. pandas DataFrame already
+        # ignores the kwarg if present; older polars rejects it via TypeError.
+        try:
+            df = value.to_pandas(use_pyarrow_extension_array=True)
+        except TypeError:
+            df = value.to_pandas()
+    elif isinstance(value, list):
+        df = pd.DataFrame(value)
+    elif isinstance(value, dict):
+        df = pd.DataFrame(value)
+    else:
+        df = pd.DataFrame()
+    return _preserve_steamid_precision(df)
 
 
 def _build_name_to_steamid(*frames: tuple[pd.DataFrame, list[tuple[str, str]]]) -> dict[str, int]:
