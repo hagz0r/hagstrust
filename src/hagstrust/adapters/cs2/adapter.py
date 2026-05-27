@@ -66,6 +66,25 @@ def _value(row: pd.Series, candidates: list[str]) -> Any:
     return None
 
 
+def _existing(frame: pd.DataFrame, candidates: list[str]) -> list[str]:
+    """Subset of `candidates` that are actually columns of `frame`, in order."""
+    return [c for c in candidates if c in frame.columns]
+
+
+def _first_notna(row: Any, columns: list[str]) -> Any:
+    """First non-NA attribute among `columns` on an itertuples row.
+
+    Equivalent to `_value` but for a namedtuple yielded by
+    DataFrame.itertuples(index=False) — ~20x faster than building a
+    pd.Series per row via iterrows.
+    """
+    for column in columns:
+        value = getattr(row, column, None)
+        if value is not None and pd.notna(value):
+            return value
+    return None
+
+
 def _clean_id(value: Any) -> str | None:
     if value is None or pd.isna(value):
         return None
@@ -585,21 +604,62 @@ class CS2Adapter:
             if team is not None and pd.notna(team):
                 players[player_id]["team"] = str(team)
 
-        for _, row in ticks.iterrows() if not ticks.empty else []:
-            add(
-                _value(row, ["steamid", "player_steamid"]),
-                _value(row, ["name", "player_name"]),
-                _value(row, ["team_name", "team", "side"]),
+        # ticks has millions of rows but only ~10-40 unique
+        # (steamid, name, side) combos. Deduplicate first so we iterate
+        # tens of rows, not millions. The original code walked every tick
+        # row with last-write-wins; the player *set* and display names are
+        # identical after dedupe (a player's nick is constant within a
+        # match). The recorded `team` is non-load-bearing metadata (it does
+        # not feed the fingerprint vector).
+        def _add_from_frame(
+            frame: pd.DataFrame,
+            id_cols: list[str],
+            name_cols: list[str],
+            team_cols: list[str],
+        ) -> None:
+            if frame.empty:
+                return
+            cols = _existing(frame, id_cols + name_cols + team_cols)
+            if not cols:
+                return
+            unique = frame[cols].drop_duplicates()
+            id_present = _existing(frame, id_cols)
+            name_present = _existing(frame, name_cols)
+            team_present = _existing(frame, team_cols)
+            for row in unique.itertuples(index=False):
+                add(
+                    _first_notna(row, id_present),
+                    _first_notna(row, name_present),
+                    _first_notna(row, team_present),
+                )
+
+        _add_from_frame(
+            ticks,
+            ["steamid", "player_steamid"],
+            ["name", "player_name"],
+            ["team_name", "team", "side"],
+        )
+        # kills: two participants per row (attacker + victim). Small frame,
+        # iterate directly but dedupe to keep it cheap.
+        if not kills.empty:
+            kcols = _existing(
+                kills,
+                ["attacker_steamid", "attacker_name", "victim_steamid", "victim_name"],
             )
-        for _, row in kills.iterrows() if not kills.empty else []:
-            add(_value(row, ["attacker_steamid"]), _value(row, ["attacker_name"]))
-            add(_value(row, ["victim_steamid"]), _value(row, ["victim_name"]))
-        for _, row in shots.iterrows() if not shots.empty else []:
-            add(
-                _value(row, ["player_steamid", "steamid", "shooter_steamid"]),
-                _value(row, ["player_name", "name", "shooter_name"]),
-                _value(row, ["team_name", "team", "side"]),
-            )
+            if kcols:
+                a_id = _existing(kills, ["attacker_steamid"])
+                a_name = _existing(kills, ["attacker_name"])
+                v_id = _existing(kills, ["victim_steamid"])
+                v_name = _existing(kills, ["victim_name"])
+                for row in kills[kcols].drop_duplicates().itertuples(index=False):
+                    add(_first_notna(row, a_id), _first_notna(row, a_name))
+                    add(_first_notna(row, v_id), _first_notna(row, v_name))
+        _add_from_frame(
+            shots,
+            ["player_steamid", "steamid", "shooter_steamid"],
+            ["player_name", "name", "shooter_name"],
+            ["team_name", "team", "side"],
+        )
 
         return [
             CanonicalParticipant(
@@ -757,19 +817,30 @@ class CS2Adapter:
         events: list[CanonicalEvent] = []
         yaw_col = _first_existing_column(ticks, ["yaw", "eye_yaw", "view_yaw"])
         pitch_col = _first_existing_column(ticks, ["pitch", "eye_pitch", "view_pitch"])
-        for _, row in ticks.iterrows():
-            tick = _int_value(_value(row, ["tick"]))
-            player_id = _clean_id(
-                _value(row, ["steamid", "player_steamid", "name", "player_name"])
-            )
+        # Resolve candidate columns ONCE instead of per-row. iterrows builds
+        # a pd.Series per row (~10k rows/s); itertuples yields a lightweight
+        # namedtuple (~200k rows/s) — 20x on the 2M-row tick frame. Output is
+        # identical: same CanonicalEvent objects in the same order.
+        tick_cols = _existing(ticks, ["tick"])
+        id_cols = _existing(ticks, ["steamid", "player_steamid", "name", "player_name"])
+        x_cols = _existing(ticks, ["X", "x"])
+        y_cols = _existing(ticks, ["Y", "y"])
+        z_cols = _existing(ticks, ["Z", "z"])
+        side_cols = _existing(ticks, ["side", "team_name", "team"])
+        round_cols = _existing(ticks, ["round_num", "roundNum", "round"])
+        vel_cols = _existing(ticks, ["velocity", "speed"])
+        for row in ticks.itertuples(index=False):
+            tick = _int_value(_first_notna(row, tick_cols))
+            player_id = _clean_id(_first_notna(row, id_cols))
             if not player_id:
                 continue
-            x = _numeric(_value(row, ["X", "x"]))
-            y = _numeric(_value(row, ["Y", "y"]))
-            z = _numeric(_value(row, ["Z", "z"]))
-            side_value = _normalize_side(_value(row, ["side", "team_name", "team"]))
+            x = _numeric(_first_notna(row, x_cols))
+            y = _numeric(_first_notna(row, y_cols))
+            z = _numeric(_first_notna(row, z_cols))
+            side_value = _normalize_side(_first_notna(row, side_cols))
+            round_or_phase = str(_first_notna(row, round_cols))
             if x is not None and y is not None and z is not None:
-                velocity = _numeric(_value(row, ["velocity", "speed"]))
+                velocity = _numeric(_first_notna(row, vel_cols))
                 events.append(
                     CanonicalEvent(
                         tenant_id=artifact.tenant_id,
@@ -777,9 +848,7 @@ class CS2Adapter:
                         platform_key=artifact.platform_key,
                         match_external_id=artifact.match_external_id,
                         event_type=CanonicalEventType.POSITION_SAMPLE,
-                        round_or_phase=str(
-                            _value(row, ["round_num", "roundNum", "round"])
-                        ),
+                        round_or_phase=round_or_phase,
                         timestamp_ms=_timestamp_ms_from_tick(tick, tickrate),
                         tick=tick,
                         actor_external_user_id=player_id,
@@ -791,8 +860,8 @@ class CS2Adapter:
                     )
                 )
             if yaw_col and pitch_col:
-                yaw = _numeric(row[yaw_col])
-                pitch = _numeric(row[pitch_col])
+                yaw = _numeric(getattr(row, yaw_col, None))
+                pitch = _numeric(getattr(row, pitch_col, None))
                 if yaw is not None and pitch is not None:
                     events.append(
                         CanonicalEvent(
@@ -801,9 +870,7 @@ class CS2Adapter:
                             platform_key=artifact.platform_key,
                             match_external_id=artifact.match_external_id,
                             event_type=CanonicalEventType.VIEW_SAMPLE,
-                            round_or_phase=str(
-                                _value(row, ["round_num", "roundNum", "round"])
-                            ),
+                            round_or_phase=round_or_phase,
                             timestamp_ms=_timestamp_ms_from_tick(tick, tickrate),
                             tick=tick,
                             actor_external_user_id=player_id,
