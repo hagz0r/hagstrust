@@ -62,3 +62,8 @@ data/benchmark/*.png
 
 # Position-cache parquet files (regeneratable from the source .dem).
 data/cache/
+
+# ML tensors / checkpoints — large + regeneratable from the .dem files.
+data/ml/tensors/
+data/ml/checkpoints/
+data/ml/*.partial
