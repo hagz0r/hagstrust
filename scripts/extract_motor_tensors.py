@@ -92,7 +92,12 @@ def worker_extract_one(demo_path_str: str) -> dict:
     rounds = _np.array([s["round_num"] for s in segments], dtype=_np.int32)
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = out_path.with_suffix(".npz.partial")
+    # numpy auto-appends .npz if the path doesn't end in .npz, so the temp
+    # path MUST end in .npz too — otherwise we save to <stem>.npz.tmp.npz
+    # and the rename target doesn't exist. Include pid so concurrent workers
+    # don't collide.
+    import os as _os
+    tmp = out_path.parent / f"{match_id}.tmp_{_os.getpid()}.npz"
     _np.savez_compressed(
         tmp,
         tensors=tensors,
