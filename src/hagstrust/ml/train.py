@@ -44,6 +44,11 @@ class TrainConfig:
     embed_dim: int = 128
     weight_decay: float = 1e-5
     num_workers: int = 0  # mmap means workers don't help much and add overhead
+    # Loss family: "supcon" (supervised contrastive, no miner, robust on
+    # small data) or "triplet" (TripletMarginLoss + BatchHardMiner — prone
+    # to embedding collapse on a freshly-init model). Default supcon.
+    loss: str = "supcon"
+    supcon_temperature: float = 0.1
 
 
 def _collate(batch):
@@ -125,8 +130,14 @@ def train_encoder(
     )
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=config.epochs)
 
-    loss_fn = losses.TripletMarginLoss(margin=config.margin)
-    miner = miners.BatchHardMiner()
+    if config.loss == "triplet":
+        loss_fn = losses.TripletMarginLoss(margin=config.margin)
+        miner = miners.BatchHardMiner()
+    elif config.loss == "supcon":
+        loss_fn = losses.SupConLoss(temperature=config.supcon_temperature)
+        miner = None
+    else:
+        raise ValueError(f"unknown loss {config.loss!r}")
 
     history = {
         "loss_per_epoch": [],
@@ -146,8 +157,11 @@ def train_encoder(
             tensors = tensors.to(device, non_blocking=True)
             labels = labels.to(device, non_blocking=True)
             embeddings = model(tensors)
-            hard_pairs = miner(embeddings, labels)
-            loss = loss_fn(embeddings, labels, hard_pairs)
+            if miner is not None:
+                hard_pairs = miner(embeddings, labels)
+                loss = loss_fn(embeddings, labels, hard_pairs)
+            else:
+                loss = loss_fn(embeddings, labels)
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()

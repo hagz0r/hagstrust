@@ -44,6 +44,13 @@ def main() -> int:
     parser.add_argument("--margin", type=float, default=0.2)
     parser.add_argument("--embed-dim", type=int, default=128)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument(
+        "--loss",
+        choices=["supcon", "triplet"],
+        default="supcon",
+        help="supcon (supervised contrastive, robust default) or triplet (margin-loss + BatchHardMiner)",
+    )
+    parser.add_argument("--temperature", type=float, default=0.1, help="supcon temperature")
     args = parser.parse_args()
 
     if not TENSOR_ROOT.exists() or not list(TENSOR_ROOT.glob("*.npz")):
@@ -95,6 +102,8 @@ def main() -> int:
         learning_rate=args.lr,
         margin=args.margin,
         embed_dim=args.embed_dim,
+        loss=args.loss,
+        supcon_temperature=args.temperature,
     )
     model, history = train_encoder(
         train_segments=train,
