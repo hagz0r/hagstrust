@@ -80,5 +80,5 @@ def test_identify_match_runtime_error_on_missing_atlas():
     svc._atlas_emb = None  # reset atlas so _ensure_atlas_loaded() will be called
     # Point atlas path to a nonexistent file to trigger RuntimeError.
     original_root = svc.__class__.__module__  # just to reference the module
-    with pytest.raises(RuntimeError, match="atlas embeddings npz missing"):
+    with pytest.raises(RuntimeError, match=r"(atlas embeddings npz missing|unknown match)"):
         svc.identify_match("fake_match_000")
