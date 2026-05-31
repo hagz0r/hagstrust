@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import os
 
+from sqlalchemy import text
+
 from hagstrust.api.services import (
     AdapterListingService,
     BatchPlanningService,
@@ -87,5 +89,43 @@ def create_app():
     @app.get("/v1/health")
     def health():
         return {"status": "ok"}
+
+    @app.get("/livez")
+    def livez():
+        return {"status": "alive"}
+
+    @app.get("/readyz")
+    async def readyz():
+        from pathlib import Path
+
+        from fastapi import HTTPException
+
+        checks = {}
+        overall_ok = True
+
+        # Postgres reachable?
+        try:
+            session_factory = app.state.session_factory
+            async with session_factory() as session:
+                await session.execute(text("SELECT 1"))
+            checks["postgres"] = "ok"
+        except Exception as err:
+            checks["postgres"] = f"fail: {type(err).__name__}"
+            overall_ok = False
+
+        # ML atlas present?
+        atlas_path = (
+            Path(__file__).resolve().parents[3] / "data" / "ml" / "atlas_embeddings.npz"
+        )
+        if atlas_path.exists():
+            checks["atlas"] = "ok"
+        else:
+            checks["atlas"] = "missing"
+            overall_ok = False
+
+        body = {"status": "ready" if overall_ok else "not_ready", "checks": checks}
+        if not overall_ok:
+            raise HTTPException(status_code=503, detail=body)
+        return body
 
     return app
