@@ -222,6 +222,9 @@ export type AtlasPoint = {
   x: number;
   y: number;
   n_segments: number;
+  nickname?: string | null;
+  matchup?: string | null;
+  map?: string | null;
 };
 
 export type AtlasResponse = {
@@ -231,6 +234,9 @@ export type AtlasResponse = {
   n_points: number;
   n_players: number;
   n_matches: number;
+  has_nicknames?: boolean;
+  maps?: string[];
+  matchups?: string[];
   umap_config: {
     n_neighbors: number;
     min_dist: number;
@@ -245,13 +251,40 @@ export type Neighbor = {
   match_id: string;
   similarity: number;
   is_hit: boolean;
+  nickname?: string | null;
+  matchup?: string | null;
+  map?: string | null;
 };
 
 export type NeighborsResponse = {
-  query: { steamid: string; match_id: string };
+  query: {
+    steamid: string;
+    match_id: string;
+    nickname?: string | null;
+    matchup?: string | null;
+    map?: string | null;
+  };
   k: number;
   same_player_in_atlas: number;
   neighbors: Neighbor[];
+  cluster?: {
+    intra_player_avg_cosine: number | null;
+    nearest_other_avg_cosine: number | null;
+    separation: number | null;
+    n_same_player_used: number;
+  };
+};
+
+export type PlayerListEntry = {
+  steamid: string;
+  nickname: string | null;
+  aliases: string[] | null;
+  n_matches: number;
+};
+
+export type PlayerListResponse = {
+  players: PlayerListEntry[];
+  count: number;
 };
 
 export type AuditInfo = {
@@ -353,6 +386,7 @@ export type ApiClient = {
     signal?: AbortSignal,
   ): Promise<JobPlayersResponse>;
   getMlAtlas(signal?: AbortSignal): Promise<AtlasResponse>;
+  listMlPlayers(signal?: AbortSignal): Promise<PlayerListResponse>;
   getMlNeighbors(
     params: { steamid: string; match_id: string; k?: number },
     signal?: AbortSignal,

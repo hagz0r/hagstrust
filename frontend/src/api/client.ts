@@ -12,6 +12,7 @@ import type {
   IdentifyMatchResponse,
   BatchStatusResponse,
   GamesListResponse,
+  PlayerListResponse,
   HealthResponse,
   JobPlayersResponse,
   JobStatusResponse,
@@ -179,6 +180,9 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
 
     getMlAtlas: (signal) =>
       request<AtlasResponse>(baseUrl, "/v1/ml/atlas", { method: "GET" }, signal),
+
+    listMlPlayers: (signal) =>
+      request<PlayerListResponse>(baseUrl, "/v1/ml/players", { method: "GET" }, signal),
 
     getMlNeighbors: ({ steamid, match_id, k }, signal) => {
       const path = `/v1/ml/neighbors${buildQuery({ steamid, match_id, k })}`;

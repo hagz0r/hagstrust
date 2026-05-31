@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, ScatterChart } from "lucide-react";
+import { RefreshCw, ScatterChart, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { ErrorState, LoadingCards } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiClient } from "@/api/client";
@@ -18,6 +19,12 @@ import { useApiResource } from "@/hooks/useApiResource";
 const POINT_RADIUS = 3.5;
 const HIT_RADIUS = 6;
 const SELECTED_RADIUS = 6.5;
+
+type AppliedFilter = {
+  player?: string | null; // steamid filter
+  map?: string | null;
+  matchup?: string | null;
+};
 
 export function EmbeddingAtlasPage() {
   const atlas = useApiResource((signal) => apiClient.getMlAtlas(signal), []);
@@ -31,8 +38,9 @@ export function EmbeddingAtlasPage() {
           <div>
             <CardTitle>UMAP-2D embedding atlas</CardTitle>
             <CardDescription>
-              Every dot is one (player, match). Color = player. Click a dot to inspect
-              the player's other matches and their top neighbours.
+              {atlas.data?.n_points ?? 0} dots — one per (player, match). Color = player.
+              Click a dot to inspect the player's other matches and their top-10 neighbours;
+              search or filter to narrow what's visible.
             </CardDescription>
           </div>
           <Button
@@ -122,7 +130,6 @@ function computeBounds(points: AtlasPoint[]): Bounds {
 }
 
 function hashSteamId(steamid: string): number {
-  // Cheap deterministic hash → [0, 1) — used for hue.
   let h = 0;
   for (let i = 0; i < steamid.length; i += 1) {
     h = (h * 31 + steamid.charCodeAt(i)) >>> 0;
@@ -137,6 +144,10 @@ function colorFor(steamid: string, dimmed: boolean): string {
   return `hsl(${hue.toFixed(0)} ${sat}% ${light}%)`;
 }
 
+function displayName(p: { nickname?: string | null; steamid: string }): string {
+  return p.nickname && p.nickname.length > 0 ? p.nickname : `sid ${p.steamid.slice(-10)}`;
+}
+
 function AtlasView({ data }: { data: AtlasResponse }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [size, setSize] = useState({ w: 800, h: 560 });
@@ -146,10 +157,50 @@ function AtlasView({ data }: { data: AtlasResponse }) {
   const [neighborsLoading, setNeighborsLoading] = useState(false);
   const [neighborsError, setNeighborsError] = useState<string | null>(null);
 
+  // Filters
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filter, setFilter] = useState<AppliedFilter>({});
+
   const points = data.points;
+
+  // Available maps + matchups, sorted by popularity.
+  const mapsByCount = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of points) if (p.map) counts[p.map] = (counts[p.map] ?? 0) + 1;
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([m]) => m);
+  }, [points]);
+
+  // Apply filters/search to derive the "active" subset (still drawn,
+  // others get dimmed instead of dropped — visual context matters).
+  const activeMask = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const out = new Array<boolean>(points.length);
+    for (let i = 0; i < points.length; i += 1) {
+      const p = points[i];
+      let ok = true;
+      if (filter.map && p.map !== filter.map) ok = false;
+      if (ok && filter.matchup && p.matchup !== filter.matchup) ok = false;
+      if (ok && filter.player && p.steamid !== filter.player) ok = false;
+      if (ok && term) {
+        const nick = (p.nickname ?? "").toLowerCase();
+        const sid = p.steamid.toLowerCase();
+        const m = (p.match_id ?? "").toLowerCase();
+        if (!(nick.includes(term) || sid.includes(term) || m.includes(term))) {
+          ok = false;
+        }
+      }
+      out[i] = ok;
+    }
+    return out;
+  }, [points, filter, searchTerm]);
+
+  const activeCount = useMemo(
+    () => activeMask.reduce((acc, v) => acc + (v ? 1 : 0), 0),
+    [activeMask],
+  );
+
   const bounds = useMemo(() => computeBounds(points), [points]);
 
-  // Same-player indices for the current selection (faster than scanning each draw).
   const selectedSameplayer = useMemo(() => {
     if (!selected) return new Set<number>();
     const out = new Set<number>();
@@ -159,7 +210,6 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     return out;
   }, [points, selected]);
 
-  // Hit indices from the latest neighbour query.
   const neighborIndex = useMemo(() => {
     if (!neighbors) return new Map<string, { rank: number; isHit: boolean }>();
     const m = new Map<string, { rank: number; isHit: boolean }>();
@@ -169,7 +219,6 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     return m;
   }, [neighbors]);
 
-  // Project a point to canvas px.
   const projection = useMemo(() => {
     const padX = 20;
     const padY = 20;
@@ -182,7 +231,6 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     };
   }, [bounds, size]);
 
-  // Resize observer: keep canvas matching its container.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -200,7 +248,6 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     return () => ro.disconnect();
   }, []);
 
-  // Re-draw whenever inputs change.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -213,13 +260,13 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     canvas.style.height = `${size.h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Background.
     ctx.fillStyle = "rgba(255,255,255,0.02)";
     ctx.fillRect(0, 0, size.w, size.h);
 
-    // Two passes: dimmed points first (when something is selected), highlighted second.
     const hasSelection = selected !== null;
-    points.forEach((p, i) => {
+
+    // Two-pass: inactive (dim) first, then active on top.
+    const drawPoint = (p: AtlasPoint, i: number, active: boolean) => {
       const sameAsSelected = selectedSameplayer.has(i);
       const isSelected = selected
         ? p.steamid === selected.steamid && p.match_id === selected.match_id
@@ -227,7 +274,13 @@ function AtlasView({ data }: { data: AtlasResponse }) {
       const neighbourMeta = neighborIndex.get(`${p.steamid}|${p.match_id}`);
       const isHover =
         hover !== null && hover.steamid === p.steamid && hover.match_id === p.match_id;
-      const dimmed = hasSelection && !sameAsSelected && !neighbourMeta;
+
+      // dimmed if filter doesn't include this point, OR a selection exists and
+      // this isn't part of the selected player / not a neighbour.
+      const dimmedByFilter = !active;
+      const dimmedBySelection =
+        hasSelection && !sameAsSelected && !neighbourMeta;
+      const dimmed = dimmedByFilter || dimmedBySelection;
 
       const { px, py } = projection(p);
       ctx.beginPath();
@@ -237,14 +290,14 @@ function AtlasView({ data }: { data: AtlasResponse }) {
       if (isHover) radius = SELECTED_RADIUS;
       ctx.arc(px, py, radius, 0, Math.PI * 2);
       ctx.fillStyle = colorFor(p.steamid, dimmed);
-      ctx.globalAlpha = dimmed ? 0.35 : 0.95;
+      ctx.globalAlpha = dimmed ? 0.25 : 0.95;
       ctx.fill();
 
       if (neighbourMeta) {
         ctx.lineWidth = 2;
         ctx.strokeStyle = neighbourMeta.isHit
-          ? "rgba(52,211,153,0.95)" // emerald — hit
-          : "rgba(248,113,113,0.95)"; // red — miss
+          ? "rgba(52,211,153,0.95)"
+          : "rgba(248,113,113,0.95)";
         ctx.stroke();
       } else if (isSelected) {
         ctx.lineWidth = 2.5;
@@ -256,26 +309,41 @@ function AtlasView({ data }: { data: AtlasResponse }) {
         ctx.stroke();
       }
       ctx.globalAlpha = 1;
+    };
+
+    // Pass 1: inactive points (dim).
+    points.forEach((p, i) => {
+      if (!activeMask[i]) drawPoint(p, i, false);
+    });
+    // Pass 2: active.
+    points.forEach((p, i) => {
+      if (activeMask[i]) drawPoint(p, i, true);
     });
 
-    // Connect same-player points with light lines.
+    // Same-player star.
     if (selected && selectedSameplayer.size > 1) {
       ctx.strokeStyle = "rgba(255,255,255,0.18)";
       ctx.lineWidth = 1;
-      const positions: { px: number; py: number }[] = [];
-      selectedSameplayer.forEach((i) => positions.push(projection(points[i])));
-      // Star pattern from selection to siblings.
       const root = projection(selected);
       ctx.beginPath();
-      for (const pos of positions) {
+      selectedSameplayer.forEach((i) => {
+        const pos = projection(points[i]);
         ctx.moveTo(root.px, root.py);
         ctx.lineTo(pos.px, pos.py);
-      }
+      });
       ctx.stroke();
     }
-  }, [points, projection, size, hover, selected, selectedSameplayer, neighborIndex]);
+  }, [
+    points,
+    activeMask,
+    projection,
+    size,
+    hover,
+    selected,
+    selectedSameplayer,
+    neighborIndex,
+  ]);
 
-  // Hit-test on mouse move.
   const findNearest = (clientX: number, clientY: number): AtlasPoint | null => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
@@ -283,18 +351,19 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     const cx = clientX - rect.left;
     const cy = clientY - rect.top;
     let best: { dist2: number; p: AtlasPoint } | null = null;
-    for (const p of points) {
+    for (let i = 0; i < points.length; i += 1) {
+      if (!activeMask[i]) continue;
+      const p = points[i];
       const { px, py } = projection(p);
       const dx = px - cx;
       const dy = py - cy;
       const d2 = dx * dx + dy * dy;
-      if (d2 > 9 * 9) continue; // 9-px tolerance
+      if (d2 > 9 * 9) continue;
       if (!best || d2 < best.dist2) best = { dist2: d2, p };
     }
     return best ? best.p : null;
   };
 
-  // Fetch neighbours whenever selection changes.
   useEffect(() => {
     if (!selected) {
       setNeighbors(null);
@@ -325,154 +394,376 @@ function AtlasView({ data }: { data: AtlasResponse }) {
     return () => controller.abort();
   }, [selected]);
 
+  const clearFilters = () => {
+    setFilter({});
+    setSearchTerm("");
+  };
+  const filterActive =
+    !!filter.map ||
+    !!filter.matchup ||
+    !!filter.player ||
+    searchTerm.trim().length > 0;
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-      <div className="relative overflow-hidden rounded-md border border-border bg-muted/40">
-        <canvas
-          ref={canvasRef}
-          className="block w-full cursor-crosshair"
-          onMouseMove={(e) => setHover(findNearest(e.clientX, e.clientY))}
-          onMouseLeave={() => setHover(null)}
-          onClick={(e) => {
-            const p = findNearest(e.clientX, e.clientY);
-            if (p) setSelected(p);
-          }}
-        />
-        {hover && !selected ? (
-          <HoverChip point={hover} />
-        ) : null}
-      </div>
-      <div className="grid gap-4">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Selection</CardTitle>
-            <CardDescription>
-              {selected
-                ? "Click a different point to switch player."
-                : "Click any point in the atlas to inspect that player."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3 text-sm">
-            {!selected ? (
-              <p className="text-muted-foreground">No selection yet.</p>
-            ) : (
-              <>
-                <SelectionRow label="Steam ID" value={selected.steamid} />
-                <SelectionRow label="Match" value={selected.match_id} />
-                <SelectionRow
-                  label="Round-segments pooled"
-                  value={String(selected.n_segments)}
-                />
-                <div className="flex items-center gap-2 pt-1">
-                  <span
-                    className="inline-block size-3 rounded-full"
-                    style={{ background: colorFor(selected.steamid, false) }}
-                  />
-                  <span className="text-muted-foreground">player colour</span>
-                </div>
-                <Button
-                  className="justify-self-start"
-                  onClick={() => setSelected(null)}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  Clear selection
-                </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
+    <div className="grid gap-4">
+      <FilterBar
+        searchTerm={searchTerm}
+        onSearchChange={setSearchTerm}
+        maps={mapsByCount}
+        filter={filter}
+        onFilterChange={setFilter}
+        activeCount={activeCount}
+        totalCount={points.length}
+        canClear={filterActive}
+        onClear={clearFilters}
+      />
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Top-10 nearest</CardTitle>
-            <CardDescription>
-              Green = same player different match (hit). Red = different player (miss).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="text-sm">
-            {!selected ? (
-              <p className="text-muted-foreground">Select a point to see neighbours.</p>
-            ) : neighborsLoading ? (
-              <Skeleton className="h-32 w-full" />
-            ) : neighborsError ? (
-              <p className="text-red-400">{neighborsError}</p>
-            ) : neighbors ? (
-              <ol className="grid gap-2">
-                {neighbors.neighbors.map((n, i) => (
-                  <li
-                    className="flex items-center gap-3 rounded-md border border-border bg-muted/30 px-3 py-2"
-                    key={`${n.steamid}-${n.match_id}-${i}`}
-                  >
-                    <span className="w-5 text-right font-mono text-xs text-muted-foreground">
-                      {i + 1}
-                    </span>
-                    <Badge variant={n.is_hit ? "success" : "destructive"}>
-                      {n.is_hit ? "hit" : "miss"}
-                    </Badge>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs text-foreground">
-                        {n.match_id}
+      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="relative overflow-hidden rounded-md border border-border bg-muted/40">
+          <canvas
+            ref={canvasRef}
+            className="block w-full cursor-crosshair"
+            onMouseMove={(e) => setHover(findNearest(e.clientX, e.clientY))}
+            onMouseLeave={() => setHover(null)}
+            onClick={(e) => {
+              const p = findNearest(e.clientX, e.clientY);
+              if (p) setSelected(p);
+            }}
+          />
+          {hover && !selected ? <HoverChip point={hover} /> : null}
+        </div>
+        <div className="grid gap-4">
+          <SelectionCard
+            selected={selected}
+            onClear={() => setSelected(null)}
+            cluster={neighbors?.cluster ?? null}
+            onFocusPlayer={(sid) => setFilter((f) => ({ ...f, player: sid }))}
+          />
+
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Top-10 nearest</CardTitle>
+              <CardDescription>
+                Green = same player different match (hit). Red = different player (miss).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="text-sm">
+              {!selected ? (
+                <p className="text-muted-foreground">Select a point to see neighbours.</p>
+              ) : neighborsLoading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : neighborsError ? (
+                <p className="text-red-400">{neighborsError}</p>
+              ) : neighbors ? (
+                <ol className="grid gap-2">
+                  {neighbors.neighbors.map((n, i) => (
+                    <li
+                      className={`flex items-center gap-3 rounded-md border bg-muted/30 px-3 py-2 ${
+                        n.is_hit ? "border-emerald-500/40" : "border-border"
+                      }`}
+                      key={`${n.steamid}-${n.match_id}-${i}`}
+                    >
+                      <span className="w-5 text-right font-mono text-xs text-muted-foreground">
+                        {i + 1}
+                      </span>
+                      <Badge variant={n.is_hit ? "success" : "destructive"}>
+                        {n.is_hit ? "hit" : "miss"}
+                      </Badge>
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs text-foreground">
+                          <span className="font-medium">{displayName(n)}</span>
+                          <span className="ml-2 text-muted-foreground">
+                            {n.match_id}
+                          </span>
+                        </div>
+                        <div className="flex gap-2 text-[10px] text-muted-foreground">
+                          {n.map ? <span>{n.map}</span> : null}
+                          <span className="font-mono">sid {n.steamid.slice(-8)}</span>
+                        </div>
                       </div>
-                      <div className="font-mono text-[10px] text-muted-foreground">
-                        sid {n.steamid.slice(-8)}
-                      </div>
-                    </div>
-                    <span className="text-right font-mono text-xs tabular-nums">
-                      {n.similarity.toFixed(3)}
-                    </span>
+                      <span className="text-right font-mono text-xs tabular-nums">
+                        {n.similarity.toFixed(3)}
+                      </span>
+                    </li>
+                  ))}
+                  <li className="pt-1 text-xs text-muted-foreground">
+                    Same-player matches in atlas:{" "}
+                    <strong className="font-mono tabular-nums">
+                      {neighbors.same_player_in_atlas}
+                    </strong>
                   </li>
-                ))}
-                <li className="pt-1 text-xs text-muted-foreground">
-                  Same-player matches in atlas:{" "}
-                  <strong className="font-mono tabular-nums">
-                    {neighbors.same_player_in_atlas}
-                  </strong>
-                </li>
-              </ol>
-            ) : null}
-          </CardContent>
-        </Card>
+                </ol>
+              ) : null}
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Legend</CardTitle>
-            <CardDescription>
-              <ScatterChart className="inline size-3 align-text-bottom" /> UMAP cosine
-              projection of mouse-only encoder (4 channels, magnitude-removed eval).
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-2 text-sm">
-            <LegendItem
-              color="rgba(52,211,153,0.95)"
-              label="Top-10 neighbour, same player (hit)"
-            />
-            <LegendItem
-              color="rgba(248,113,113,0.95)"
-              label="Top-10 neighbour, different player (miss)"
-            />
-            <LegendItem
-              color="rgba(255,255,255,0.85)"
-              label="Selected (player, match)"
-            />
-          </CardContent>
-        </Card>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Legend</CardTitle>
+              <CardDescription>
+                <ScatterChart className="inline size-3 align-text-bottom" /> UMAP cosine
+                projection of motor-encoder (7 channels, 128-d).
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-2 text-sm">
+              <LegendItem
+                color="rgba(52,211,153,0.95)"
+                label="Top-10 neighbour, same player (hit)"
+              />
+              <LegendItem
+                color="rgba(248,113,113,0.95)"
+                label="Top-10 neighbour, different player (miss)"
+              />
+              <LegendItem
+                color="rgba(255,255,255,0.85)"
+                label="Selected (player, match)"
+              />
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
+  );
+}
+
+function FilterBar({
+  searchTerm,
+  onSearchChange,
+  maps,
+  filter,
+  onFilterChange,
+  activeCount,
+  totalCount,
+  canClear,
+  onClear,
+}: {
+  searchTerm: string;
+  onSearchChange: (v: string) => void;
+  maps: string[];
+  filter: AppliedFilter;
+  onFilterChange: (f: AppliedFilter) => void;
+  activeCount: number;
+  totalCount: number;
+  canClear: boolean;
+  onClear: () => void;
+}) {
+  return (
+    <Card>
+      <CardContent className="grid gap-3 p-4">
+        <div className="flex items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="search nickname, steamid suffix, or match-id..."
+              value={searchTerm}
+            />
+          </div>
+          <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+            showing {activeCount}/{totalCount}
+          </span>
+          {canClear ? (
+            <Button onClick={onClear} size="sm" type="button" variant="outline">
+              <X />
+              Clear
+            </Button>
+          ) : null}
+        </div>
+
+        {maps.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">
+              map:
+            </span>
+            <FilterChip
+              active={!filter.map}
+              label="all"
+              onClick={() => onFilterChange({ ...filter, map: null })}
+            />
+            {maps.map((m) => (
+              <FilterChip
+                active={filter.map === m}
+                key={m}
+                label={m}
+                onClick={() => onFilterChange({ ...filter, map: m })}
+              />
+            ))}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function FilterChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+        active
+          ? "border-foreground/30 bg-accent text-accent-foreground"
+          : "border-border bg-card hover:bg-accent/40"
+      }`}
+      onClick={onClick}
+      type="button"
+    >
+      {label}
+    </button>
   );
 }
 
 function HoverChip({ point }: { point: AtlasPoint }) {
   return (
     <div className="pointer-events-none absolute left-3 top-3 max-w-[80%] rounded-md border border-border bg-background/95 px-3 py-2 text-xs shadow-md">
-      <div className="truncate font-mono text-foreground">{point.match_id}</div>
-      <div className="font-mono text-muted-foreground">
-        sid {point.steamid.slice(-10)}
+      <div className="font-medium text-foreground">{displayName(point)}</div>
+      <div className="truncate font-mono text-muted-foreground">{point.match_id}</div>
+      <div className="flex gap-2 text-[10px] text-muted-foreground">
+        {point.map ? <span>{point.map}</span> : null}
+        <span>{point.n_segments} segs</span>
+        <span className="font-mono">sid {point.steamid.slice(-10)}</span>
       </div>
-      <div className="text-muted-foreground">
-        {point.n_segments} round-segments
+    </div>
+  );
+}
+
+function SelectionCard({
+  selected,
+  onClear,
+  cluster,
+  onFocusPlayer,
+}: {
+  selected: AtlasPoint | null;
+  onClear: () => void;
+  cluster: NeighborsResponse["cluster"] | null;
+  onFocusPlayer: (sid: string) => void;
+}) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">Selection</CardTitle>
+        <CardDescription>
+          {selected
+            ? "Click a different point to switch player."
+            : "Click any point in the atlas to inspect that player."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-3 text-sm">
+        {!selected ? (
+          <p className="text-muted-foreground">No selection yet.</p>
+        ) : (
+          <>
+            <div className="flex items-center gap-3">
+              <span
+                className="inline-block size-4 rounded-full"
+                style={{ background: colorFor(selected.steamid, false) }}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-base font-semibold">
+                  {displayName(selected)}
+                </div>
+                <div className="truncate font-mono text-[11px] text-muted-foreground">
+                  sid {selected.steamid}
+                </div>
+              </div>
+            </div>
+            <SelectionRow label="Match" value={selected.match_id} />
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-md border border-border bg-muted/30 px-2.5 py-1.5">
+                <p className="uppercase tracking-wide text-muted-foreground">map</p>
+                <p className="font-mono">{selected.map ?? "—"}</p>
+              </div>
+              <div className="rounded-md border border-border bg-muted/30 px-2.5 py-1.5">
+                <p className="uppercase tracking-wide text-muted-foreground">round-segments</p>
+                <p className="font-mono tabular-nums">{selected.n_segments}</p>
+              </div>
+            </div>
+
+            {cluster ? <ClusterCohesion cluster={cluster} /> : null}
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => onFocusPlayer(selected.steamid)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                Filter to this player
+              </Button>
+              <Button onClick={onClear} size="sm" type="button" variant="outline">
+                Clear selection
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ClusterCohesion({
+  cluster,
+}: {
+  cluster: NonNullable<NeighborsResponse["cluster"]>;
+}) {
+  const sep = cluster.separation;
+  const verdict =
+    sep === null
+      ? "n/a"
+      : sep > 0.05
+        ? "tight"
+        : sep > 0.02
+          ? "ok"
+          : "blurry";
+  const verdictColor =
+    verdict === "tight"
+      ? "text-emerald-300"
+      : verdict === "ok"
+        ? "text-amber-300"
+        : verdict === "blurry"
+          ? "text-rose-300"
+          : "text-muted-foreground";
+  return (
+    <div className="grid gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+      <div className="flex items-center justify-between">
+        <span className="text-muted-foreground">cluster cohesion</span>
+        <span className={`font-mono font-semibold ${verdictColor}`}>{verdict}</span>
       </div>
+      <div className="grid grid-cols-3 gap-2 text-[10px]">
+        <div>
+          <p className="text-muted-foreground">intra-player</p>
+          <p className="font-mono tabular-nums">
+            {cluster.intra_player_avg_cosine !== null
+              ? cluster.intra_player_avg_cosine.toFixed(3)
+              : "—"}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">nearest-other</p>
+          <p className="font-mono tabular-nums">
+            {cluster.nearest_other_avg_cosine !== null
+              ? cluster.nearest_other_avg_cosine.toFixed(3)
+              : "—"}
+          </p>
+        </div>
+        <div>
+          <p className="text-muted-foreground">separation</p>
+          <p className="font-mono tabular-nums">
+            {sep !== null ? `${sep >= 0 ? "+" : ""}${sep.toFixed(3)}` : "—"}
+          </p>
+        </div>
+      </div>
+      <p className="text-[10px] text-muted-foreground">
+        Higher intra-player ≈ tighter cluster. Big gap from nearest-other means the
+        player is well-separated from everyone else.
+      </p>
     </div>
   );
 }

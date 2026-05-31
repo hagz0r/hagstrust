@@ -13,6 +13,7 @@ avoid pulling torch into every API boot).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,21 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parents[4]
 ATLAS_JSON = ROOT / "data" / "ml" / "atlas.json"
 ATLAS_EMBEDDINGS = ROOT / "data" / "ml" / "atlas_embeddings.npz"
+NICKNAMES_JSON = ROOT / "data" / "ml" / "player_nicknames.json"
+
+# match_id format: "<teamA>-vs-<teamB>-m<N>-<map>[-pK]"
+_MATCHUP_RE = re.compile(r"^(?P<matchup>[a-z0-9-]+?-vs-[a-z0-9-]+?)-m\d+-")
+_MAP_RE = re.compile(r"-m\d+-(?P<map>[a-z0-9]+)(?:-p\d+)?$")
+
+
+def _matchup_of(match_id: str) -> str | None:
+    m = _MATCHUP_RE.match(match_id)
+    return m.group("matchup") if m else None
+
+
+def _map_of(match_id: str) -> str | None:
+    m = _MAP_RE.search(match_id)
+    return m.group("map") if m else None
 
 router = APIRouter(prefix="/v1/ml", tags=["ml"])
 
@@ -40,6 +56,20 @@ class _AtlasCache:
         self._embeddings: np.ndarray | None = None
         self._steamids: np.ndarray | None = None
         self._match_ids: np.ndarray | None = None
+        self._nicknames: dict[str, dict[str, Any]] | None = None
+
+    def _load_nicknames(self) -> dict[str, dict[str, Any]]:
+        if self._nicknames is None:
+            if NICKNAMES_JSON.exists():
+                try:
+                    self._nicknames = json.loads(
+                        NICKNAMES_JSON.read_text(encoding="utf-8")
+                    )
+                except Exception:
+                    self._nicknames = {}
+            else:
+                self._nicknames = {}
+        return self._nicknames
 
     def get_atlas(self) -> dict[str, Any]:
         if self._atlas is None:
@@ -51,7 +81,22 @@ class _AtlasCache:
                         "`python scripts/precompute_embedding_atlas.py` first."
                     ),
                 )
-            self._atlas = json.loads(ATLAS_JSON.read_text(encoding="utf-8"))
+            atlas = json.loads(ATLAS_JSON.read_text(encoding="utf-8"))
+            nicknames = self._load_nicknames()
+            # Enrich each point with nickname + matchup + map.
+            for p in atlas.get("points", []):
+                meta = nicknames.get(p["steamid"])
+                p["nickname"] = meta["name"] if meta else None
+                p["matchup"] = _matchup_of(p["match_id"])
+                p["map"] = _map_of(p["match_id"])
+            atlas["has_nicknames"] = bool(nicknames)
+            atlas["maps"] = sorted(
+                {p["map"] for p in atlas.get("points", []) if p.get("map")}
+            )
+            atlas["matchups"] = sorted(
+                {p["matchup"] for p in atlas.get("points", []) if p.get("matchup")}
+            )
+            self._atlas = atlas
         return self._atlas
 
     def get_embeddings(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -103,34 +148,109 @@ def get_neighbors(
             status_code=404,
             detail=f"no atlas entry for steamid={steamid} match_id={match_id}",
         )
-    q = embeddings[rows[0]]
+    q_idx = int(rows[0])
+    q = embeddings[q_idx]
     sim = embeddings @ q  # vectors already L2-normalised
-    sim[rows[0]] = -np.inf  # exclude self
+    sim[q_idx] = -np.inf  # exclude self
+
+    nicknames = _cache._load_nicknames()
+
     top_idx = np.argpartition(-sim, k)[:k]
     top_idx = top_idx[np.argsort(-sim[top_idx])]
     neighbours = []
     for i in top_idx:
-        is_hit = bool(steamids[i] == steamid and match_ids[i] != match_id)
+        sid_i = str(steamids[i])
+        mid_i = str(match_ids[i])
+        is_hit = bool(sid_i == steamid and mid_i != match_id)
+        nick_meta = nicknames.get(sid_i)
         neighbours.append(
             {
-                "steamid": str(steamids[i]),
-                "match_id": str(match_ids[i]),
+                "steamid": sid_i,
+                "match_id": mid_i,
                 "similarity": float(sim[i]),
                 "is_hit": is_hit,
+                "nickname": nick_meta["name"] if nick_meta else None,
+                "matchup": _matchup_of(mid_i),
+                "map": _map_of(mid_i),
             }
         )
 
-    # Also report how many same-player matches exist in the atlas (the
-    # ceiling for what recall@K could ever return).
-    same_player_total = int(
-        (steamids == steamid).sum() - 1  # minus self
-    )
+    # Same-player ceiling: how many other matches of this player exist
+    # in the atlas (the upper bound recall@K could ever hit).
+    same_player_mask = (steamids == steamid)
+    same_player_total = int(same_player_mask.sum() - 1)  # minus self
+
+    # Cluster cohesion: avg cosine between the query and the player's
+    # OTHER atlas entries (intra-player), vs avg cosine to NEAREST K
+    # entries belonging to OTHER players (nearest-other). A big gap
+    # means the player's cluster is well-separated from the rest.
+    intra_idx = np.where(same_player_mask)[0]
+    intra_idx = intra_idx[intra_idx != q_idx]
+    intra_cos = float(sim[intra_idx].mean()) if intra_idx.size else None
+
+    other_mask = ~same_player_mask
+    other_sims = np.where(other_mask, sim, -np.inf)
+    # avg of top-K cosines to other-player entries
+    k_other = min(k, int(other_mask.sum()))
+    other_top = np.argpartition(-other_sims, k_other)[:k_other] if k_other else np.array([], dtype=int)
+    nearest_other_cos = float(other_sims[other_top].mean()) if other_top.size else None
+
+    query_nick = nicknames.get(steamid)
     return {
-        "query": {"steamid": steamid, "match_id": match_id},
+        "query": {
+            "steamid": steamid,
+            "match_id": match_id,
+            "nickname": query_nick["name"] if query_nick else None,
+            "matchup": _matchup_of(match_id),
+            "map": _map_of(match_id),
+        },
         "k": k,
         "same_player_in_atlas": same_player_total,
         "neighbors": neighbours,
+        "cluster": {
+            "intra_player_avg_cosine": intra_cos,
+            "nearest_other_avg_cosine": nearest_other_cos,
+            "separation": (
+                None
+                if intra_cos is None or nearest_other_cos is None
+                else float(intra_cos - nearest_other_cos)
+            ),
+            "n_same_player_used": int(intra_idx.size),
+        },
     }
+
+
+@router.get("/players")
+def list_players() -> dict[str, Any]:
+    """Distinct players present in the atlas, with nicknames + match counts.
+
+    Used by the frontend to drive search / filter chips so the user never
+    has to type a steamid."""
+    _, steamids, _ = _cache.get_embeddings()
+    nicknames = _cache._load_nicknames()
+    by_sid: dict[str, int] = {}
+    for sid in steamids:
+        sid_str = str(sid)
+        by_sid[sid_str] = by_sid.get(sid_str, 0) + 1
+    players = []
+    for sid, count in by_sid.items():
+        meta = nicknames.get(sid)
+        players.append(
+            {
+                "steamid": sid,
+                "nickname": meta["name"] if meta else None,
+                "aliases": meta["aliases"] if meta else None,
+                "n_matches": count,
+            }
+        )
+    # Players with nicknames first (alphabetical), then unnamed.
+    players.sort(
+        key=lambda p: (
+            p["nickname"] is None,
+            (p["nickname"] or p["steamid"]).lower(),
+        )
+    )
+    return {"players": players, "count": len(players)}
 
 
 # ---------------------------------------------------------------------------
