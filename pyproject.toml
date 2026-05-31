@@ -40,3 +40,7 @@ test = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
 ]
+ml = [
+    "torch>=2.0",
+    "pytorch-metric-learning>=2.0",
+]
