@@ -5,6 +5,12 @@ import type {
   AnalyzeJobCreatedResponse,
   AnalyzeJobUploadOptions,
   ApiClient,
+  AtlasResponse,
+  AuditInfo,
+  AuditRequest,
+  AuditResponse,
+  IdentifiableMatchesResponse,
+  IdentifyMatchResponse,
   BatchStatusResponse,
   FeedbackSubmitRequest,
   FeedbackSubmitResponse,
@@ -16,6 +22,7 @@ import type {
   MapData,
   MatchListResponse,
   MatchPositionsResponse,
+  NeighborsResponse,
   SimilaritySearchRequest,
   SimilaritySearchResponse,
 } from "./types";
@@ -197,6 +204,41 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
         baseUrl,
         "/v1/similarity/search",
         { method: "POST", body: JSON.stringify(payload) },
+        signal,
+      ),
+
+    getMlAtlas: (signal) =>
+      request<AtlasResponse>(baseUrl, "/v1/ml/atlas", { method: "GET" }, signal),
+
+    getMlNeighbors: ({ steamid, match_id, k }, signal) => {
+      const path = `/v1/ml/neighbors${buildQuery({ steamid, match_id, k })}`;
+      return request<NeighborsResponse>(baseUrl, path, { method: "GET" }, signal);
+    },
+
+    getMlAuditInfo: (signal) =>
+      request<AuditInfo>(baseUrl, "/v1/ml/audit/info", { method: "GET" }, signal),
+
+    runMlAudit: (payload, signal) =>
+      request<AuditResponse>(
+        baseUrl,
+        "/v1/ml/audit",
+        { method: "POST", body: JSON.stringify(payload) },
+        signal,
+      ),
+
+    listIdentifiableMatches: (signal) =>
+      request<IdentifiableMatchesResponse>(
+        baseUrl,
+        "/v1/ml/identify/matches",
+        { method: "GET" },
+        signal,
+      ),
+
+    identifyMatch: ({ match_id, k }, signal) =>
+      request<IdentifyMatchResponse>(
+        baseUrl,
+        `/v1/ml/identify/${encodeSegment(match_id)}${buildQuery({ k })}`,
+        { method: "GET" },
         signal,
       ),
   };

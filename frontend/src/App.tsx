@@ -2,9 +2,13 @@ import { useEffect } from "react";
 import { ShellLayout, type ConnectionStatus } from "@/components/layout/ShellLayout";
 import { AdaptersPage } from "@/pages/AdaptersPage";
 import { AnalyzePage } from "@/pages/AnalyzePage";
+import { AuditPlaygroundPage } from "@/pages/AuditPlaygroundPage";
 import { BatchesPage } from "@/pages/BatchesPage";
 import { CandidatesPage } from "@/pages/CandidatesPage";
+import { EmbeddingAtlasPage } from "@/pages/EmbeddingAtlasPage";
 import { HeatmapPage } from "@/pages/HeatmapPage";
+import { NeighborExplorerPage } from "@/pages/NeighborExplorerPage";
+import { RoundIdentifierPage } from "@/pages/RoundIdentifierPage";
 import { apiClient } from "@/api/client";
 import { useApiResource } from "@/hooks/useApiResource";
 import { useHashRoute } from "@/lib/hashRoute";
@@ -36,6 +40,10 @@ export function App() {
       {view === "adapters" ? <AdaptersPage /> : null}
       {view === "batches" ? <BatchesPage /> : null}
       {view === "candidates" ? <CandidatesPage /> : null}
+      {view === "embeddings" ? <EmbeddingAtlasPage /> : null}
+      {view === "neighbors" ? <NeighborExplorerPage /> : null}
+      {view === "audit" ? <AuditPlaygroundPage /> : null}
+      {view === "identify" ? <RoundIdentifierPage /> : null}
     </ShellLayout>
   );
 }

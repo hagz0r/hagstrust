@@ -38,6 +38,7 @@ def create_app():
     from hagstrust.api.routes import heatmap as heatmap_routes
     from hagstrust.api.routes import jobs as jobs_routes
     from hagstrust.api.routes import maps as maps_routes
+    from hagstrust.api.routes import ml as ml_routes
     from hagstrust.api.routes import similarity as similarity_routes
     from hagstrust.api.state import lifespan
 
@@ -47,6 +48,7 @@ def create_app():
     app.include_router(similarity_routes.router)
     app.include_router(heatmap_routes.router)
     app.include_router(maps_routes.router)
+    app.include_router(ml_routes.router)
     cors_origins = _resolve_cors_origins()
     if cors_origins:
         app.add_middleware(

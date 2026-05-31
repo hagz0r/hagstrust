@@ -43,6 +43,8 @@ function eventFrameToJobStatus(
     parsed_demos: (md.parsed_demos as number | null | undefined) ?? null,
     feature_sets: (md.feature_sets as number | null | undefined) ?? null,
     fingerprints: (md.fingerprints as number | null | undefined) ?? null,
+    total_urls: (md.total_urls as number | null | undefined) ?? null,
+    downloaded_urls: (md.downloaded_urls as number | null | undefined) ?? null,
     error: frame.error,
     started_at: frame.started_at,
     finished_at: frame.finished_at,

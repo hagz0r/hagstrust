@@ -5,7 +5,11 @@ export type ViewId =
   | "heatmap"
   | "adapters"
   | "batches"
-  | "candidates";
+  | "candidates"
+  | "embeddings"
+  | "neighbors"
+  | "audit"
+  | "identify";
 
 export const DEFAULT_VIEW: ViewId = "analyze";
 const VALID_VIEWS: readonly ViewId[] = [
@@ -14,6 +18,10 @@ const VALID_VIEWS: readonly ViewId[] = [
   "adapters",
   "batches",
   "candidates",
+  "embeddings",
+  "neighbors",
+  "audit",
+  "identify",
 ];
 
 function readHash(): ViewId {

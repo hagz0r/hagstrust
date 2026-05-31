@@ -67,3 +67,5 @@ data/cache/
 data/ml/tensors/
 data/ml/checkpoints/
 data/ml/*.partial
+# Atlas runtime npz (regenerable via scripts/precompute_embedding_atlas.py).
+data/ml/atlas_embeddings.npz

@@ -1,9 +1,13 @@
 import type { ReactNode } from "react";
 import {
+  Fingerprint,
+  FlaskConical,
   GitCompare,
   Layers3,
   Map as MapIcon,
   PackageSearch,
+  ScatterChart,
+  Search,
   ShieldCheck,
   UploadCloud,
 } from "lucide-react";
@@ -50,6 +54,30 @@ const NAV_ITEMS: NavItem[] = [
     label: "Linked Candidates",
     description: "Review similarity matches and submit feedback",
     icon: GitCompare,
+  },
+  {
+    id: "embeddings",
+    label: "Embedding Atlas",
+    description: "UMAP map of motor-encoder embeddings, click a point to inspect a player",
+    icon: ScatterChart,
+  },
+  {
+    id: "neighbors",
+    label: "Neighbor Explorer",
+    description: "Pick a (player, match) and inspect the top-K nearest by cosine",
+    icon: Search,
+  },
+  {
+    id: "audit",
+    label: "Audit Playground",
+    description: "Toggle channels / magnitude removal and watch recall@K change",
+    icon: FlaskConical,
+  },
+  {
+    id: "identify",
+    label: "Round Identifier",
+    description: "Pick a match — predict every (player, round) from a single 64-second tensor",
+    icon: Fingerprint,
   },
 ];
 
