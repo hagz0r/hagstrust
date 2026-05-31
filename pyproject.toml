@@ -40,6 +40,10 @@ api = [
     "pydantic>=2.0",
     "sqlalchemy[asyncio]>=2.0",
     "asyncpg>=0.29",
+    "prometheus-fastapi-instrumentator>=7.0",
+    "qdrant-client>=1.9",
+    "sentry-sdk[fastapi]>=2.0",
+    "structlog>=24.0",
 ]
 test = [
     "pytest>=8.0",
