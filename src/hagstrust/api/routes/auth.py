@@ -40,12 +40,29 @@ def _callback_url(request: Request) -> str:
     return f"{base}/v1/auth/google/callback"
 
 
+def _post_login_default() -> str:
+    """Where to send the user when no ?next= param is given.
+
+    Defaults to the frontend dev URL because the API root (port 8000 /) has
+    no handler. Override with FRONTEND_BASE_URL or POST_LOGIN_REDIRECT_URL.
+    """
+    return (
+        os.environ.get("POST_LOGIN_REDIRECT_URL")
+        or os.environ.get("FRONTEND_BASE_URL")
+        or "http://127.0.0.1:5173/"
+    )
+
+
 def _safe_next(raw: str | None) -> str:
-    """Return *raw* only when it is a safe same-origin path; default to '/'."""
+    """Return *raw* only when it is a safe same-origin path.
+
+    Falls back to the frontend base URL (env-configurable) when *raw* is
+    missing or fails the same-origin check.
+    """
     if not raw:
-        return "/"
+        return _post_login_default()
     if "://" in raw or raw.startswith("//"):
-        return "/"
+        return _post_login_default()
     return raw
 
 
