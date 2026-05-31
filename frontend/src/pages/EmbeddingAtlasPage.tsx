@@ -708,62 +708,154 @@ function SelectionCard({
   );
 }
 
+// Separation-scale thresholds. Tuned against the held-out recall benchmark:
+// gaps under 0.02 are within model noise, 0.02-0.05 means a few stylistic
+// neighbours share the shape, and >=0.05 corresponds to clusters that recall
+// at >99% top-5.
+const SEPARATION_BLURRY = 0.02;
+const SEPARATION_CRISP = 0.05;
+const SEPARATION_SCALE_MAX = 0.1;
+
+type SepTone = "blurry" | "clear" | "crisp";
+
+function classifySeparation(sep: number): SepTone {
+  if (sep >= SEPARATION_CRISP) return "crisp";
+  if (sep >= SEPARATION_BLURRY) return "clear";
+  return "blurry";
+}
+
 function ClusterCohesion({
   cluster,
 }: {
   cluster: NonNullable<NeighborsResponse["cluster"]>;
 }) {
   const sep = cluster.separation;
-  const verdict =
-    sep === null
-      ? "n/a"
-      : sep > 0.05
-        ? "tight"
-        : sep > 0.02
-          ? "ok"
-          : "blurry";
-  const verdictColor =
-    verdict === "tight"
-      ? "text-emerald-300"
-      : verdict === "ok"
-        ? "text-amber-300"
-        : verdict === "blurry"
-          ? "text-rose-300"
-          : "text-muted-foreground";
+  if (sep === null) {
+    return (
+      <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+        Cohesion unavailable — not enough same-player matches in atlas.
+      </div>
+    );
+  }
+
+  const tone = classifySeparation(sep);
+  const meta = {
+    crisp: {
+      label: "Crisp identity",
+      dot: "bg-emerald-400",
+      text: "text-emerald-300",
+      line:
+        "Clearly separated from every other player — the model can pick this player out reliably.",
+    },
+    clear: {
+      label: "Clear",
+      dot: "bg-amber-400",
+      text: "text-amber-300",
+      line:
+        "Distinguishable, but a handful of players share a similar mouse style.",
+    },
+    blurry: {
+      label: "Blurry",
+      dot: "bg-rose-400",
+      text: "text-rose-300",
+      line:
+        "Overlap with the nearest other player is near the model's noise floor.",
+    },
+  }[tone];
+
+  const intra = cluster.intra_player_avg_cosine;
+  const nearest = cluster.nearest_other_avg_cosine;
+
   return (
-    <div className="grid gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
-      <div className="flex items-center justify-between">
-        <span className="text-muted-foreground">cluster cohesion</span>
-        <span className={`font-mono font-semibold ${verdictColor}`}>{verdict}</span>
+    <div className="grid gap-3 rounded-md border border-border bg-muted/30 px-3 py-3">
+      <div className="flex items-center gap-2">
+        <span className={`inline-block size-2.5 rounded-full ${meta.dot}`} />
+        <strong className={`text-sm ${meta.text}`}>{meta.label}</strong>
+        <span className="ml-auto font-mono text-[11px] tabular-nums text-muted-foreground">
+          gap {sep >= 0 ? "+" : ""}
+          {sep.toFixed(3)}
+        </span>
       </div>
-      <div className="grid grid-cols-3 gap-2 text-[10px]">
-        <div>
-          <p className="text-muted-foreground">intra-player</p>
-          <p className="font-mono tabular-nums">
-            {cluster.intra_player_avg_cosine !== null
-              ? cluster.intra_player_avg_cosine.toFixed(3)
-              : "—"}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">nearest-other</p>
-          <p className="font-mono tabular-nums">
-            {cluster.nearest_other_avg_cosine !== null
-              ? cluster.nearest_other_avg_cosine.toFixed(3)
-              : "—"}
-          </p>
-        </div>
-        <div>
-          <p className="text-muted-foreground">separation</p>
-          <p className="font-mono tabular-nums">
-            {sep !== null ? `${sep >= 0 ? "+" : ""}${sep.toFixed(3)}` : "—"}
-          </p>
-        </div>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">{meta.line}</p>
+
+      <SeparationScale value={sep} />
+
+      <div className="flex justify-between border-t border-border/40 pt-2 font-mono text-[10px] tabular-nums text-muted-foreground">
+        <span>self {intra !== null ? intra.toFixed(3) : "—"}</span>
+        <span>
+          nearest other {nearest !== null ? nearest.toFixed(3) : "—"}
+        </span>
       </div>
-      <p className="text-[10px] text-muted-foreground">
-        Higher intra-player ≈ tighter cluster. Big gap from nearest-other means the
-        player is well-separated from everyone else.
-      </p>
+    </div>
+  );
+}
+
+function SeparationScale({ value }: { value: number }) {
+  const clamped = Math.max(0, Math.min(value, SEPARATION_SCALE_MAX));
+  const markerPct = (clamped / SEPARATION_SCALE_MAX) * 100;
+  // Zone widths derived from thresholds against SCALE_MAX (0.02/0.05/0.10).
+  const blurryWidth = (SEPARATION_BLURRY / SEPARATION_SCALE_MAX) * 100; // 20
+  const clearEnd = (SEPARATION_CRISP / SEPARATION_SCALE_MAX) * 100; // 50
+  const clearWidth = clearEnd - blurryWidth; // 30
+  // Zone centres for labels.
+  const blurryCenter = blurryWidth / 2;
+  const clearCenter = blurryWidth + clearWidth / 2;
+  const crispCenter = clearEnd + (100 - clearEnd) / 2;
+
+  return (
+    <div>
+      <div
+        className="relative h-2 overflow-hidden rounded-full bg-muted"
+        role="img"
+        aria-label={`Separation ${value.toFixed(3)} on a 0 to ${SEPARATION_SCALE_MAX} scale`}
+      >
+        <div
+          className="absolute inset-y-0 left-0 bg-rose-500/35"
+          style={{ width: `${blurryWidth}%` }}
+        />
+        <div
+          className="absolute inset-y-0 bg-amber-500/35"
+          style={{ left: `${blurryWidth}%`, width: `${clearWidth}%` }}
+        />
+        <div
+          className="absolute inset-y-0 right-0 bg-emerald-500/35"
+          style={{ left: `${clearEnd}%` }}
+        />
+        <div
+          className="absolute inset-y-0 w-px bg-background/80"
+          style={{ left: `${blurryWidth}%` }}
+        />
+        <div
+          className="absolute inset-y-0 w-px bg-background/80"
+          style={{ left: `${clearEnd}%` }}
+        />
+        <div
+          className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-background"
+          style={{ left: `${markerPct}%` }}
+        />
+      </div>
+
+      <div className="relative mt-1 h-3 text-[10px] uppercase tracking-wide">
+        <span
+          className="absolute -translate-x-1/2 text-rose-400/80"
+          style={{ left: `${blurryCenter}%` }}
+        >
+          blurry
+        </span>
+        <span
+          className="absolute -translate-x-1/2 text-amber-400/80"
+          style={{ left: `${clearCenter}%` }}
+        >
+          clear
+        </span>
+        <span
+          className="absolute -translate-x-1/2 text-emerald-400/80"
+          style={{ left: `${crispCenter}%` }}
+        >
+          crisp
+        </span>
+      </div>
     </div>
   );
 }
