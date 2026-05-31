@@ -1,0 +1,81 @@
+{
+  "checkpoint": "C:\\Users\\hagz0r\\Projects\\hagstrust\\data\\ml\\checkpoints\\motor_encoder_by_player.pt",
+  "split": "by_player",
+  "reference": {
+    "@1": 0.9754385964912281,
+    "@3": 0.9912280701754386,
+    "@5": 0.9964912280701754,
+    "@10": 0.9964912280701754,
+    "n_queries": 570
+  },
+  "keep_only_one_channel": {
+    "d_yaw": {
+      "@5": 0.7666666666666667,
+      "n_queries": 570
+    },
+    "d_pitch": {
+      "@5": 0.7543859649122807,
+      "n_queries": 570
+    },
+    "d2_yaw": {
+      "@5": 0.7631578947368421,
+      "n_queries": 570
+    },
+    "d2_pitch": {
+      "@5": 0.6982456140350877,
+      "n_queries": 570
+    },
+    "speed": {
+      "@5": 0.45087719298245615,
+      "n_queries": 570
+    },
+    "v_z": {
+      "@5": 0.3701754385964912,
+      "n_queries": 570
+    },
+    "firing": {
+      "@5": 0.3649122807017544,
+      "n_queries": 570
+    }
+  },
+  "group_ablation": {
+    "mouse_only (yaw+pitch+d2)": {
+      "@5": 0.9947368421052631,
+      "n_queries": 570
+    },
+    "mouse_first_order_only (d_yaw+d_pitch)": {
+      "@5": 0.8824561403508772,
+      "n_queries": 570
+    },
+    "movement_only (speed+v_z)": {
+      "@5": 0.4789473684210526,
+      "n_queries": 570
+    },
+    "firing_only": {
+      "@5": 0.3649122807017544,
+      "n_queries": 570
+    },
+    "mouse+movement (no firing)": {
+      "@5": 0.9929824561403509,
+      "n_queries": 570
+    },
+    "mouse+firing (no movement)": {
+      "@5": 0.9912280701754386,
+      "n_queries": 570
+    }
+  },
+  "magnitude_removed": {
+    "@1": 0.8701754385964913,
+    "@3": 0.9508771929824561,
+    "@5": 0.9701754385964912,
+    "@10": 0.9842105263157894,
+    "n_queries": 570
+  },
+  "train_set_recall": {
+    "@1": 0.9983425414364641,
+    "@3": 0.9983425414364641,
+    "@5": 0.9988950276243094,
+    "@10": 0.9988950276243094,
+    "n_queries": 1810
+  }
+}

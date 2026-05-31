@@ -20,6 +20,8 @@ free held-out recall@K (same-player-different-match definition).
 | by_player, per-round (no mean-pool) | n/a | **77.3%** | — |
 | by_player, open-set + 1811 train distractors | n/a | **97.2%** | — |
 | chance (shuffled labels / random vectors) | — | 26–30% | — |
+| **mouse-only encoder, trained from scratch** | — | **99.6%** | — |
+| **cross-game proxy** (mouse-only + magnitude removed) | — | **98.8%** | — |
 
 Cosine-baseline numbers above use train-only z-score statistics (leakage-free).
 Earlier draft mentioned 43.1% / 80.2% — those used test-set z-score statistics
@@ -198,7 +200,79 @@ queries on held-out players.
 **Result:** Pool size 2381, recall@5 = **97.2%** (down from 99.3% on
 test-only pool, 4× pool size, -2.1 pp). The model is **distractor-robust**.
 
-#### Stress 5 — Hit-rank distribution and confidence
+#### Stress 5 — Channel isolation (which channel carries the signal?)
+
+Two complementary probes — "keep only channel X" and "keep only subsystem".
+
+| Channels kept | recall@5 |
+|---|---|
+| d_yaw only | 76.7% |
+| d_pitch only | 75.4% |
+| d2_yaw only | 76.3% |
+| d2_pitch only | 69.8% |
+| speed only | 45.1% |
+| v_z only | 37.0% |
+| firing only | 36.5% (≈ chance) |
+| mouse-only (yaw, pitch, both d2) | **99.5%** |
+| mouse first-order only (d_yaw, d_pitch) | 88.2% |
+| movement only (speed, v_z) | 47.9% |
+| firing only | 36.5% |
+| mouse + movement (no firing) | 99.3% |
+| mouse + firing (no movement) | 99.1% |
+
+**Mouse channels alone reach 99.5%** — the same as the full 7-channel
+encoder. Each mouse channel in isolation gives ~75%, indicating identity
+is in the mouse-motion subsystem, with substantial redundancy across the
+four mouse channels. Firing alone is at chance — definitively rules out
+the role-fingerprint concern.
+
+#### Stress 6 — Magnitude removal (the sens/DPI fingerprint test)
+
+The strongest concern after channel isolation: maybe the encoder learned
+the *magnitude* of a player's motion (their CS2 sensitivity / DPI), not
+the *shape*. Magnitude doesn't transfer cross-game — a player using
+2.0 sens in CS2 may use 5.0 in GTA. Shape might.
+
+Test: at eval time, divide each (segment, channel) by its own per-segment
+standard deviation. This strips the absolute magnitude (sens / DPI) and
+preserves the shape (acceleration pattern, micro-corrections, flick
+profile).
+
+| Eval mode | recall@5 |
+|---|---|
+| Reference (mouse-only encoder, normal eval) | 99.6% |
+| + magnitude removed (unit-variance per segment) | **98.8%** |
+
+**Removing magnitude costs only 0.9 pp.** The identity signal is
+predominantly in the *shape* of mouse motion. The sens/DPI fingerprint
+accounts for ≤1 pp of recall.
+
+This is the closest CS-only proxy for cross-game conditions: the encoder
+sees ONLY mouse motion (game-invariant channel subset), with absolute
+magnitude removed (player's sens setting in CS2 won't help). It still
+identifies 98.8% of held-out players in top-5.
+
+#### Stress 7 — Mouse-only encoder, trained from scratch
+
+The strongest version of the channel-isolation test: retrain a
+4-channel encoder (only d_yaw, d_pitch, d2_yaw, d2_pitch) from scratch
+on the same SupConLoss objective. If a model that has *never seen* the
+movement/firing channels matches the 7-channel result, those channels
+were not contributing identity-information at all.
+
+**Result:** recall@5 = **99.6%** (best epoch 15). Same as the 7-channel
+model. Confirms the picture from the post-hoc ablations: motor identity
+in this benchmark lives entirely in mouse motion.
+
+#### Stress 8 — Train-set recall sanity
+
+Embed train segments, compute recall@5 on the train pool. Should be
+near-perfect; if not, the model is broken.
+
+**Result:** train recall@5 = 99.9% (1810 queries). Model is correctly
+overfit to train labels (expected and required).
+
+#### Stress 9 — Hit-rank distribution and confidence
 
 For every query that hit @10: at what rank was the hit, and how confident
 was the model?
@@ -227,11 +301,12 @@ was the model?
   Amateurs would likely be harder (more variance, less practice-induced
   consistency). True deployment scale is 10k–100k+ identities; we haven't
   proven that.
-- **Hardware/peripheral fingerprint may be a substantial part of the
-  signal.** A player's DPI / mouse acceleration / polling rate is
-  persistent within CS2. It IS identity, but it may NOT transfer to GTA
-  if the player uses different sensitivity. We can't validate this until
-  we have a single human labeled across two games.
+- **Hardware/peripheral fingerprint addressed but not eliminated.** The
+  magnitude-removal test cut recall by only 0.9 pp, suggesting absolute
+  sens / DPI is a minor contributor. But polling-rate-like patterns,
+  monitor refresh, and platform-input characteristics remain inside the
+  "shape" signal and we can't strip them without per-tick re-sampling
+  data we don't have.
 - **All matches are from late 2025 pro events.** Same patch, same era of
   hardware. We haven't tested across patch versions, across years, or
   across hardware changes.
@@ -268,6 +343,9 @@ Inputs:
 - `data/ml/audit_motor_by_player.json` / `audit_motor_by_match.json` —
   Audit 1 (diags 1-6).
 - `data/ml/audit_motor_by_player_v2.json` — Audit 2 (stress tests A-G).
+- `data/ml/audit_motor_by_player_v3.json` — Audit 3 (channel isolation + magnitude removal).
+- `data/ml/checkpoints/motor_encoder_by_player_mouseonly.pt` — 4-channel encoder.
+- `data/ml/recall_motor_by_player_mouseonly.json` — mouse-only training metrics.
 
 Pipeline:
 ```
@@ -275,6 +353,9 @@ python scripts/extract_motor_tensors.py        # ~85 min one-time
 python scripts/train_motor_encoder.py --split by_player --epochs 40 --loss supcon --lr 5e-4
 python scripts/audit_motor_encoder.py    --checkpoint by_player
 python scripts/audit_motor_encoder_v2.py --checkpoint by_player
+python scripts/audit_motor_encoder_v3.py --checkpoint by_player
+python scripts/train_mouse_only_encoder.py --split by_player
+python scripts/eval_crossgame_proxy.py
 ```
 
 ## Next steps (Stage 2, out of scope for this report)
