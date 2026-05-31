@@ -54,6 +54,19 @@ ProgressCallback = Callable[[int, int], None]
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _ATLAS_SCRIPT = _REPO_ROOT / "scripts" / "precompute_embedding_atlas.py"
 
+# Single-flight lock: at most one atlas rebuild runs at a time per process.
+# If a rebuild is already in progress the new request is silently dropped —
+# the running rebuild will incorporate all tensors present when it scans.
+_ATLAS_REBUILD_LOCK: asyncio.Lock | None = None
+
+
+def _get_atlas_rebuild_lock() -> asyncio.Lock:
+    """Return the process-wide atlas rebuild lock, creating it lazily."""
+    global _ATLAS_REBUILD_LOCK  # noqa: PLW0603
+    if _ATLAS_REBUILD_LOCK is None:
+        _ATLAS_REBUILD_LOCK = asyncio.Lock()
+    return _ATLAS_REBUILD_LOCK
+
 
 def _atlas_refresh_enabled() -> bool:
     """Return False when HAGSTRUST_AUTO_REFRESH_ATLAS=false/0/no."""
@@ -62,27 +75,38 @@ def _atlas_refresh_enabled() -> bool:
 
 
 async def _run_atlas_refresh() -> None:
-    """Fire-and-forget subprocess that rebuilds the embedding atlas."""
+    """Fire-and-forget subprocess that rebuilds the embedding atlas.
+
+    Uses a process-wide asyncio.Lock so that only one rebuild runs at a time.
+    Concurrent callers skip the rebuild rather than racing to write atlas.json.
+    """
     if not _ATLAS_SCRIPT.exists():
         LOGGER.debug("atlas precompute script not found at %s - skipping", _ATLAS_SCRIPT)
         return
-    try:
-        proc = await asyncio.create_subprocess_exec(
-            sys.executable, str(_ATLAS_SCRIPT),
-            stdout=asyncio.subprocess.DEVNULL,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        _, stderr = await proc.communicate()
-        if proc.returncode != 0:
-            LOGGER.warning(
-                "atlas refresh exited %s: %s",
-                proc.returncode,
-                (stderr or b"").decode(errors="replace").strip(),
+
+    lock = _get_atlas_rebuild_lock()
+    if lock.locked():
+        LOGGER.debug("atlas rebuild already in progress — skipping duplicate trigger")
+        return
+
+    async with lock:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                sys.executable, str(_ATLAS_SCRIPT),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
             )
-        else:
-            LOGGER.info("atlas refresh completed successfully")
-    except Exception:
-        LOGGER.exception("atlas refresh subprocess failed")
+            _, stderr = await proc.communicate()
+            if proc.returncode != 0:
+                LOGGER.warning(
+                    "atlas refresh exited %s: %s",
+                    proc.returncode,
+                    (stderr or b"").decode(errors="replace").strip(),
+                )
+            else:
+                LOGGER.info("atlas refresh completed successfully")
+        except Exception:
+            LOGGER.exception("atlas refresh subprocess failed")
 
 
 def _now_utc() -> datetime:
