@@ -22,6 +22,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+# Bump this string whenever CHANNEL_NAMES, NUM_CHANNELS, DEFAULT_TARGET_HZ,
+# DEFAULT_FIXED_LENGTH, or MIN_RAW_STEPS change so that stale tensors are
+# ignored and re-extracted under the new subdirectory.
+TENSOR_SCHEMA_VERSION = "v1"
+
 DEFAULT_TARGET_HZ = 16
 # 1024 timesteps at 16 Hz = 64 s, which covers a typical CS round including
 # bomb plant + defuse (most action happens 30-90 s in). 512 (~32 s) cut off

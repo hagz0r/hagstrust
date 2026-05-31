@@ -133,6 +133,9 @@ class Match(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     canonical_events_object_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # SHA-256 hex digest of the source .dem file; nullable for legacy rows.
+    # Used to content-address tensor artefacts so changed demos invalidate cache.
+    demo_sha256: Mapped[str | None] = mapped_column(Text, nullable=True)
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

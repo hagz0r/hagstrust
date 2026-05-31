@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS matches (
   started_at TIMESTAMPTZ,
   duration_seconds INTEGER,
   canonical_events_object_key TEXT,
+  demo_sha256 TEXT,
   metadata JSONB NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),

@@ -23,7 +23,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from hagstrust.ml.dataset import scan_tensor_dir, split_by_match, split_by_player
+from hagstrust.ml.dataset import scan_tensor_dir_with_store, split_by_match, split_by_player
 from hagstrust.ml.encoder import MotorEncoder
 from hagstrust.ml.train import TrainConfig, motor_cosine_baseline, train_encoder
 
@@ -53,13 +53,16 @@ def main() -> int:
     parser.add_argument("--temperature", type=float, default=0.1, help="supcon temperature")
     args = parser.parse_args()
 
-    if not TENSOR_ROOT.exists() or not list(TENSOR_ROOT.glob("*.npz")):
+    _has_tensors = TENSOR_ROOT.exists() and (
+        any(TENSOR_ROOT.glob("*.npz")) or any(TENSOR_ROOT.glob("v*/*.npz"))
+    )
+    if not _has_tensors:
         print(f"no tensors in {TENSOR_ROOT}. Run extract_motor_tensors.py first.")
         return 1
 
     print(f"=== loading segments from {TENSOR_ROOT} ===")
     t0 = time.perf_counter()
-    segments = scan_tensor_dir(TENSOR_ROOT)
+    segments, store = scan_tensor_dir_with_store(TENSOR_ROOT)
     print(f"  {len(segments)} segments across "
           f"{len({s.match_id for s in segments})} matches, "
           f"{len({s.steamid for s in segments})} players  "
@@ -87,7 +90,7 @@ def main() -> int:
         )
 
     print("\n=== motor-only cosine baseline (no training) ===")
-    baseline = motor_cosine_baseline(test, tensor_root=TENSOR_ROOT, train_segments=train)
+    baseline = motor_cosine_baseline(test, tensor_root=TENSOR_ROOT, train_segments=train, store=store)
     print(
         f"  recall@1={baseline['@1']:.3f}  @3={baseline['@3']:.3f}  "
         f"@5={baseline['@5']:.3f}  @10={baseline['@10']:.3f}  "
@@ -111,6 +114,7 @@ def main() -> int:
         tensor_root=TENSOR_ROOT,
         config=config,
         device=args.device,
+        store=store,
     )
 
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)

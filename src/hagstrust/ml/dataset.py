@@ -1,23 +1,23 @@
 """PyTorch Dataset over motor-tensor .npz files + train/test split helpers.
 
-The extraction step writes one `<match>.npz` per match under
-`data/ml/tensors/` containing all (player, round) segments of that match.
-This module:
+Supports two on-disk layouts transparently:
 
-  - scans those files
-  - builds a flat per-segment index
-  - splits the index either by match (held-out matches, primary metric)
-    or by player (held-out players never trained on, stronger metric)
-  - z-score normalises each channel using train-set statistics ONLY
-    (no test leakage)
-  - exposes a torch Dataset that yields (tensor, label_id) for triplet
-    training
+  Legacy  : data/ml/tensors/<match_external_id>.npz
+  Current : data/ml/tensors/<schema_v>/<sha256>.npz
+            + data/ml/tensors/<schema_v>/manifest.jsonl
 
-Labels are integer-encoded steam IDs. Eval code uses the original
-steamid string to compute recall@K.
+`scan_tensor_dir(root)` detects which layout is present (or both) by:
+  1. Walking root/<schema_v>/*.npz via the manifest (new layout).
+  2. Falling back to root/*.npz (legacy layout) for any match not found in
+     step 1, so existing training runs are not broken before migration.
+
+`TensorStore.get(match_id, root)` resolves match_id to a file path using
+the mapping built by `scan_tensor_dir`.  Both layouts produce the same
+Segment list — callers see only human-readable match_ids.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
@@ -25,6 +25,40 @@ from typing import Iterable
 import numpy as np
 import torch
 from torch.utils.data import Dataset
+
+from hagstrust.ml.motor_channels import TENSOR_SCHEMA_VERSION
+
+
+# ---------------------------------------------------------------------------
+# Manifest helpers
+# ---------------------------------------------------------------------------
+
+
+def _load_manifest(schema_dir: Path) -> dict[str, Path]:
+    """Read manifest.jsonl and return {match_external_id: sha_npz_path}."""
+    manifest = schema_dir / "manifest.jsonl"
+    if not manifest.exists():
+        return {}
+    mapping: dict[str, Path] = {}
+    for line in manifest.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        mid = obj.get("match_external_id")
+        sha = obj.get("sha256")
+        if mid and sha:
+            # Later manifest entries (re-runs) overwrite earlier ones.
+            mapping[mid] = schema_dir / f"{sha}.npz"
+    return mapping
+
+
+# ---------------------------------------------------------------------------
+# Core data structures
+# ---------------------------------------------------------------------------
 
 
 @dataclass
@@ -37,22 +71,76 @@ class Segment:
 
 @dataclass
 class TensorStore:
-    """Cache of loaded .npz contents so segments don't re-read the file."""
+    """Cache of loaded .npz 'tensors' arrays, keyed by match_id.
+
+    path_map must be populated before the first call to get() if the new
+    content-addressed layout is in use.  scan_tensor_dir() returns a
+    pre-populated TensorStore via its second return value.
+    """
 
     by_match: dict[str, np.ndarray] = field(default_factory=dict)
+    # match_id → absolute path to the .npz file (handles sha-keyed layout)
+    path_map: dict[str, Path] = field(default_factory=dict)
 
     def get(self, match_id: str, root: Path) -> np.ndarray:
         if match_id not in self.by_match:
-            blob = np.load(root / f"{match_id}.npz")
+            path = self.path_map.get(match_id) or (root / f"{match_id}.npz")
+            blob = np.load(path)
             self.by_match[match_id] = blob["tensors"]  # (N, C, L)
         return self.by_match[match_id]
 
 
+# ---------------------------------------------------------------------------
+# Directory scanner
+# ---------------------------------------------------------------------------
+
+
 def scan_tensor_dir(root: Path) -> list[Segment]:
-    """Walk every .npz and produce a flat list of segments."""
+    """Walk every .npz and produce a flat list of Segments.
+
+    Prefers the new schema-versioned layout (root/<schema_v>/<sha>.npz via
+    manifest.jsonl); falls back to the legacy root/<match_id>.npz layout for
+    any file not captured by the manifest.  Returns a simple list — callers
+    that also need the path_map should call scan_tensor_dir_with_store().
+    """
+    segments, _ = scan_tensor_dir_with_store(root)
+    return segments
+
+
+def scan_tensor_dir_with_store(root: Path) -> tuple[list[Segment], TensorStore]:
+    """Like scan_tensor_dir but also returns a TensorStore with path_map set."""
+    store = TensorStore()
     out: list[Segment] = []
-    files = sorted(root.glob("*.npz"))
-    for path in files:
+    seen_match_ids: set[str] = set()
+
+    # ---- new layout: schema-versioned subdirectory -------------------------
+    schema_dir = root / TENSOR_SCHEMA_VERSION
+    if schema_dir.is_dir():
+        manifest_map = _load_manifest(schema_dir)
+        # Walk via manifest so we always use the human-readable match_id.
+        for match_id, npz_path in sorted(manifest_map.items()):
+            if not npz_path.exists():
+                continue
+            try:
+                blob = np.load(npz_path, mmap_mode="r")
+                steamids = blob["steamids"]
+                rounds = blob["rounds"]
+            except Exception:
+                continue
+            store.path_map[match_id] = npz_path
+            seen_match_ids.add(match_id)
+            for i, (sid, rn) in enumerate(zip(steamids, rounds)):
+                out.append(
+                    Segment(
+                        match_id=match_id,
+                        seg_idx=int(i),
+                        steamid=str(sid),
+                        round_num=int(rn),
+                    )
+                )
+
+    # ---- legacy layout: root/*.npz -----------------------------------------
+    for path in sorted(root.glob("*.npz")):
         try:
             blob = np.load(path, mmap_mode="r")
             steamids = blob["steamids"]
@@ -61,11 +149,22 @@ def scan_tensor_dir(root: Path) -> list[Segment]:
         except Exception:
             continue
         match_id = str(match_arr[0]) if match_arr.size else path.stem
+        if match_id in seen_match_ids:
+            # Already captured from the new layout — skip legacy duplicate.
+            continue
+        store.path_map[match_id] = path
+        seen_match_ids.add(match_id)
         for i, (sid, rn) in enumerate(zip(steamids, rounds)):
             out.append(
-                Segment(match_id=match_id, seg_idx=int(i), steamid=str(sid), round_num=int(rn))
+                Segment(
+                    match_id=match_id,
+                    seg_idx=int(i),
+                    steamid=str(sid),
+                    round_num=int(rn),
+                )
             )
-    return out
+
+    return out, store
 
 
 # ---------------------------------------------------------------------------
@@ -79,8 +178,7 @@ def split_by_match(
     test_fraction: float = 0.2,
     seed: int = 0,
 ) -> tuple[list[Segment], list[Segment]]:
-    """Random match-level split. Same players may appear in both sides;
-    that's the eval that mirrors what `measure_recall.py` does today."""
+    """Random match-level split."""
     matches = sorted({s.match_id for s in segments})
     rng = np.random.default_rng(seed)
     rng.shuffle(matches)
@@ -98,10 +196,7 @@ def split_by_player(
     seed: int = 0,
     min_matches_for_test: int = 2,
 ) -> tuple[list[Segment], list[Segment]]:
-    """Stronger split: held-out players never appear in training. To keep
-    recall measurable, only consider as eligible-for-test the players who
-    have at least `min_matches_for_test` distinct matches.
-    """
+    """Stronger split: held-out players never appear in training."""
     by_player_matches: dict[str, set[str]] = {}
     for s in segments:
         by_player_matches.setdefault(s.steamid, set()).add(s.match_id)
@@ -129,12 +224,7 @@ def compute_channel_stats(
     store: TensorStore,
     max_samples: int = 2000,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Mean/std per channel computed over a random subsample of train tensors.
-
-    We avoid stats leakage by ensuring this is called on the TRAIN segments
-    only and the resulting (mean, std) are then applied to both train and
-    test.
-    """
+    """Mean/std per channel from a random subsample of train tensors."""
     if not segments:
         return np.zeros(1, dtype=np.float32), np.ones(1, dtype=np.float32)
     rng = np.random.default_rng(0)
@@ -158,11 +248,7 @@ def compute_channel_stats(
 
 
 class MotorSegmentDataset(Dataset):
-    """Yields (tensor, label_id, steamid_str, match_id). `label_id` is an
-    integer compatible with pytorch-metric-learning losses. `steamid_str`
-    and `match_id` are kept for eval (recall computation needs the real
-    identities).
-    """
+    """Yields (tensor, label_id, steamid_str, match_id)."""
 
     def __init__(
         self,
@@ -188,7 +274,6 @@ class MotorSegmentDataset(Dataset):
         seg = self.segments[idx]
         tensors = self.store.get(seg.match_id, self.tensor_root)
         arr = tensors[seg.seg_idx].astype(np.float32)
-        # Per-channel z-score using train stats.
         arr = (arr - self.mean[:, None]) / self.std[:, None]
         return (
             torch.from_numpy(arr),

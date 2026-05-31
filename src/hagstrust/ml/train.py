@@ -68,10 +68,14 @@ def train_encoder(
     device: str = "cuda",
     eval_every: int = 5,
     log_fn=print,
+    store: TensorStore | None = None,
 ) -> tuple[MotorEncoder, dict]:
-    """Train the encoder; return (best_model, metrics_history)."""
+    """Train the encoder; return (best_model, metrics_history).
 
-    store = TensorStore()
+    Pass a pre-populated `store` (from scan_tensor_dir_with_store) to
+    resolve sha-keyed tensor paths correctly after migration.
+    """
+    store = store or TensorStore()
 
     # Z-score stats from TRAIN ONLY.
     mean, std = compute_channel_stats(train_segments, tensor_root=tensor_root, store=store)
@@ -307,6 +311,7 @@ def motor_cosine_baseline(
     tensor_root: Path,
     train_segments: list[Segment] | None = None,
     ks: tuple[int, ...] = (1, 3, 5, 10),
+    store: TensorStore | None = None,
 ) -> dict:
     """Cosine-similarity recall on the same motor signal WITHOUT training.
 
@@ -319,8 +324,11 @@ def motor_cosine_baseline(
     (leakage-free); otherwise they fall back to the test set itself (the
     leaky-but-quick mode used in early scaffolding — kept only for backward
     compatibility).
+
+    Pass a pre-populated `store` (from scan_tensor_dir_with_store) to
+    resolve sha-keyed tensor paths correctly after migration.
     """
-    store = TensorStore()
+    store = store or TensorStore()
     seg_arr, seg_sids, seg_mids = _summary_features(test_segments, tensor_root, store)
     if train_segments:
         train_arr, _, _ = _summary_features(train_segments, tensor_root, store)

@@ -42,10 +42,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from hagstrust.ml.dataset import (
     MotorSegmentDataset,
-    TensorStore,
     build_label_map,
     compute_channel_stats,
-    scan_tensor_dir,
+    scan_tensor_dir_with_store,
     split_by_player,
 )
 from hagstrust.ml.encoder import MotorEncoder
@@ -71,7 +70,7 @@ def main() -> int:
 
     print("scanning tensors...")
     t0 = time.perf_counter()
-    segments = scan_tensor_dir(TENSOR_ROOT)
+    segments, store = scan_tensor_dir_with_store(TENSOR_ROOT)
     print(
         f"  {len(segments)} segments across "
         f"{len({s.match_id for s in segments})} matches, "
@@ -83,11 +82,11 @@ def main() -> int:
     # model — this ensures z-score stats match what the encoder was
     # trained with.
     train, _test = split_by_player(segments, test_fraction=0.2, seed=0)
-    store = TensorStore()
     mean, std = compute_channel_stats(train, tensor_root=TENSOR_ROOT, store=store)
 
     # Build a label map covering ALL players (train + test) so the
-    # dataset returns labels for every segment.
+    # dataset returns labels for every segment.  Pass the pre-populated
+    # store so it uses path_map for sha-keyed lookups.
     label_map = build_label_map(segments)
     ds = MotorSegmentDataset(
         segments,
