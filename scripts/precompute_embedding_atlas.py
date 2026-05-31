@@ -28,6 +28,7 @@ lookup at runtime (smaller and faster than re-embedding every request).
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 from collections import defaultdict
@@ -176,7 +177,12 @@ def main() -> int:
         },
         "points": points,
     }
-    ATLAS_JSON.write_text(json.dumps(atlas, separators=(",", ":")), encoding="utf-8")
+    # Write atomically: serialise to a sibling .tmp file then rename into
+    # place.  os.replace() is atomic on Windows (NTFS) and POSIX alike, so
+    # a concurrent FastAPI reader can never observe a partial file.
+    atlas_tmp = ATLAS_JSON.with_suffix(".json.tmp")
+    atlas_tmp.write_text(json.dumps(atlas, separators=(",", ":")), encoding="utf-8")
+    os.replace(atlas_tmp, ATLAS_JSON)
     print(f"\nsaved -> {ATLAS_JSON}  ({ATLAS_JSON.stat().st_size / 1024:.0f} KB)")
 
     # Embeddings for runtime nearest-neighbour lookup. Row order matches
