@@ -87,7 +87,7 @@ def main() -> int:
         )
 
     print("\n=== motor-only cosine baseline (no training) ===")
-    baseline = motor_cosine_baseline(test, tensor_root=TENSOR_ROOT)
+    baseline = motor_cosine_baseline(test, tensor_root=TENSOR_ROOT, train_segments=train)
     print(
         f"  recall@1={baseline['@1']:.3f}  @3={baseline['@3']:.3f}  "
         f"@5={baseline['@5']:.3f}  @10={baseline['@10']:.3f}  "
@@ -114,7 +114,13 @@ def main() -> int:
     )
 
     CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
-    ckpt_path = CHECKPOINT_DIR / f"motor_encoder_{args.split}.pt"
+    # Include seed + test-fraction in the filename when they deviate from the
+    # canonical (seed=0, test=0.2) — otherwise stress-test runs clobber the
+    # canonical checkpoint.
+    tag_extra = ""
+    if args.seed != 0 or abs(args.test_fraction - 0.2) > 1e-9:
+        tag_extra = f"_seed{args.seed}_test{args.test_fraction:g}"
+    ckpt_path = CHECKPOINT_DIR / f"motor_encoder_{args.split}{tag_extra}.pt"
     torch.save(
         {
             "state_dict": model.state_dict(),
@@ -144,7 +150,7 @@ def main() -> int:
             "recall@5": history["best_recall@5"],
         },
     }
-    report_path = REPORT_DIR / f"recall_motor_{args.split}.json"
+    report_path = REPORT_DIR / f"recall_motor_{args.split}{tag_extra}.json"
     report_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"saved report      -> {report_path}")
 

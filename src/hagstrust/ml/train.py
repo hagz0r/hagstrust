@@ -281,10 +281,31 @@ def evaluate_recall(
     return out
 
 
+def _summary_features(segments: list[Segment], tensor_root: Path, store: TensorStore) -> tuple[np.ndarray, list[str], list[str]]:
+    """For each segment build a fixed-length stat vector
+    (per-channel mean + std + 90th-percentile of abs). Return (N, 3C) array."""
+    vecs, sids, mids = [], [], []
+    for seg in segments:
+        tensors = store.get(seg.match_id, tensor_root)
+        arr = tensors[seg.seg_idx]
+        feats = np.concatenate(
+            [
+                arr.mean(axis=1),
+                arr.std(axis=1),
+                np.quantile(np.abs(arr), 0.9, axis=1),
+            ]
+        )
+        vecs.append(feats.astype(np.float32))
+        sids.append(seg.steamid)
+        mids.append(seg.match_id)
+    return np.asarray(vecs, dtype=np.float32), sids, mids
+
+
 def motor_cosine_baseline(
-    segments: list[Segment],
+    test_segments: list[Segment],
     *,
     tensor_root: Path,
+    train_segments: list[Segment] | None = None,
     ks: tuple[int, ...] = (1, 3, 5, 10),
 ) -> dict:
     """Cosine-similarity recall on the same motor signal WITHOUT training.
@@ -293,34 +314,23 @@ def motor_cosine_baseline(
     vector (per-channel mean + std + 90th-percentile of abs). Mean-pool per
     (player, match) and apply the same recall@K procedure as the ML eval.
     This is the kill-switch baseline.
+
+    Z-score statistics are computed from `train_segments` if provided
+    (leakage-free); otherwise they fall back to the test set itself (the
+    leaky-but-quick mode used in early scaffolding — kept only for backward
+    compatibility).
     """
     store = TensorStore()
-    seg_vecs = []
-    seg_sids: list[str] = []
-    seg_mids: list[str] = []
-    for seg in segments:
-        tensors = store.get(seg.match_id, tensor_root)
-        arr = tensors[seg.seg_idx]
-        # arr shape: (C, L) with right-padding zeros.
-        # Use the raw length stored elsewhere? Simpler: drop trailing-zero
-        # columns by detecting all-zero columns (rare false positives don't
-        # hurt the baseline).
-        feats = np.concatenate(
-            [
-                arr.mean(axis=1),
-                arr.std(axis=1),
-                np.quantile(np.abs(arr), 0.9, axis=1),
-            ]
-        )
-        seg_vecs.append(feats.astype(np.float32))
-        seg_sids.append(seg.steamid)
-        seg_mids.append(seg.match_id)
-
-    seg_arr = np.asarray(seg_vecs, dtype=np.float32)
-    # Channel-wise z-score across the whole set so cosine is reasonable.
-    seg_arr -= seg_arr.mean(axis=0, keepdims=True)
-    std = seg_arr.std(axis=0, keepdims=True)
-    seg_arr /= np.where(std < 1e-6, 1.0, std)
+    seg_arr, seg_sids, seg_mids = _summary_features(test_segments, tensor_root, store)
+    if train_segments:
+        train_arr, _, _ = _summary_features(train_segments, tensor_root, store)
+        stats_mean = train_arr.mean(axis=0, keepdims=True)
+        stats_std = train_arr.std(axis=0, keepdims=True)
+    else:
+        stats_mean = seg_arr.mean(axis=0, keepdims=True)
+        stats_std = seg_arr.std(axis=0, keepdims=True)
+    seg_arr = seg_arr - stats_mean
+    seg_arr /= np.where(stats_std < 1e-6, 1.0, stats_std)
     # L2-norm per row.
     norms = np.linalg.norm(seg_arr, axis=1, keepdims=True)
     seg_arr = seg_arr / np.where(norms < 1e-6, 1.0, norms)
