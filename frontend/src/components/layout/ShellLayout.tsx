@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
   Fingerprint,
   FlaskConical,
-  GitCompare,
   Layers3,
   Map as MapIcon,
   PackageSearch,
@@ -48,12 +47,6 @@ const NAV_ITEMS: NavItem[] = [
     label: "Batches",
     description: "Inspect ingest workflow status by batch",
     icon: PackageSearch,
-  },
-  {
-    id: "candidates",
-    label: "Linked Candidates",
-    description: "Review similarity matches and submit feedback",
-    icon: GitCompare,
   },
   {
     id: "embeddings",

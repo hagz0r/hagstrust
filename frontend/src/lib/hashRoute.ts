@@ -5,7 +5,6 @@ export type ViewId =
   | "heatmap"
   | "adapters"
   | "batches"
-  | "candidates"
   | "embeddings"
   | "neighbors"
   | "audit"
@@ -17,7 +16,6 @@ const VALID_VIEWS: readonly ViewId[] = [
   "heatmap",
   "adapters",
   "batches",
-  "candidates",
   "embeddings",
   "neighbors",
   "audit",

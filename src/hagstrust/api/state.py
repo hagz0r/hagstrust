@@ -1,4 +1,4 @@
-"""FastAPI lifespan: build engine, session_factory, qdrant client, and runner."""
+"""FastAPI lifespan: build engine, session_factory, and runner."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from hagstrust.storage.db import (
     create_session_factory,
     default_db_config,
 )
-from hagstrust.vector.qdrant import QdrantVectorIndex
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -29,16 +28,13 @@ async def lifespan(app: "FastAPI") -> AsyncIterator[None]:
     config = default_db_config()
     engine = create_async_engine_from_config(config)
     session_factory = create_session_factory(engine)
-    qdrant = QdrantVectorIndex(url=config.qdrant_url, api_key=config.qdrant_api_key)
     event_bus = JobEventBus()
 
     registry = AdapterRegistry()
     registry.register(CS2Adapter())
-    # Future: registry.register(ValorantAdapter()) etc.
 
     runner = AnalyzeJobRunner(
         session_factory=session_factory,
-        qdrant=qdrant,
         registry=registry,
         event_bus=event_bus,
     )
@@ -49,7 +45,6 @@ async def lifespan(app: "FastAPI") -> AsyncIterator[None]:
     app.state.config = config
     app.state.engine = engine
     app.state.session_factory = session_factory
-    app.state.qdrant = qdrant
     app.state.event_bus = event_bus
     app.state.registry = registry
     app.state.runner = runner

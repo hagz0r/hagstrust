@@ -157,64 +157,6 @@ class MatchParticipant(Base):
     metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, nullable=False, default=dict)
 
 
-class FeatureSetRow(Base):
-    __tablename__ = "feature_sets"
-    __table_args__ = (
-        UniqueConstraint(
-            "account_id", "match_id", "feature_version", "scope",
-            name="feature_sets_account_id_match_id_feature_version_scope_key",
-        ),
-    )
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    tenant_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False
-    )
-    game_key: Mapped[str] = mapped_column(Text, ForeignKey("games.key"), nullable=False)
-    platform_key: Mapped[str] = mapped_column(Text, ForeignKey("platforms.key"), nullable=False)
-    account_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("accounts.id"), nullable=False
-    )
-    match_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("matches.id"), nullable=True
-    )
-    feature_version: Mapped[str] = mapped_column(Text, nullable=False)
-    scope: Mapped[str] = mapped_column(Text, nullable=False)
-    values: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    completeness_score: Mapped[float] = mapped_column(Float, nullable=False, default=1.0)
-    sample_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
-class Fingerprint(Base):
-    __tablename__ = "fingerprints"
-    __table_args__ = (
-        UniqueConstraint(
-            "account_id", "feature_version", "game_key",
-            name="fingerprints_account_id_feature_version_game_key_key",
-        ),
-    )
-
-    id: Mapped[uuid.UUID] = _uuid_pk()
-    tenant_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False
-    )
-    game_key: Mapped[str] = mapped_column(Text, nullable=False)
-    platform_key: Mapped[str] = mapped_column(Text, nullable=False)
-    account_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("accounts.id"), nullable=False
-    )
-    feature_version: Mapped[str] = mapped_column(Text, nullable=False)
-    qdrant_collection: Mapped[str] = mapped_column(Text, nullable=False)
-    qdrant_point_id: Mapped[str] = mapped_column(Text, nullable=False)
-    vector_checksum: Mapped[str] = mapped_column(Text, nullable=False)
-    sample_count: Mapped[int] = mapped_column(Integer, nullable=False)
-    completeness_score: Mapped[float] = mapped_column(Float, nullable=False)
-    metadata_: Mapped[dict[str, Any]] = mapped_column("metadata", JSONB, nullable=False, default=dict)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-
 class ProcessingJob(Base):
     __tablename__ = "processing_jobs"
 

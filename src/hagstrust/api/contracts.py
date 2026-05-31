@@ -14,13 +14,6 @@ BatchStatus = Literal[
     "completed",
     "failed",
 ]
-FeedbackDecision = Literal[
-    "confirmed_link",
-    "false_positive",
-    "ignored",
-    "escalated",
-]
-FeedbackStatus = Literal["accepted"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,106 +93,6 @@ class BatchStatusResponse:
             "processed_artifact_count": self.processed_artifact_count,
             "error_count": self.error_count,
             "errors": list(self.errors),
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class EvidenceItemResponse:
-    kind: str
-    score: float
-    description: str
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "score": self.score,
-            "description": self.description,
-            "metadata": self.metadata,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class LinkedAccountCandidateResponse:
-    source_account: AccountKey
-    candidate_account: AccountKey
-    similarity_score: float
-    link_confidence: float
-    evidence: tuple[EvidenceItemResponse, ...]
-    model_version: str
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "source_account": self.source_account.stable_key(),
-            "candidate_account": self.candidate_account.stable_key(),
-            "similarity_score": self.similarity_score,
-            "link_confidence": self.link_confidence,
-            "evidence": [item.to_dict() for item in self.evidence],
-            "model_version": self.model_version,
-            "metadata": self.metadata,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class LinkedCandidatesResponse:
-    source_account: AccountKey
-    candidates: tuple[LinkedAccountCandidateResponse, ...]
-    total_count: int
-    model_version: str
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "source_account": self.source_account.stable_key(),
-            "candidates": [candidate.to_dict() for candidate in self.candidates],
-            "total_count": self.total_count,
-            "model_version": self.model_version,
-            "metadata": self.metadata,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class RankPlacementResponse:
-    account: AccountKey
-    target_game_key: str
-    recommended_bucket: str
-    rank_confidence: float
-    evidence: tuple[EvidenceItemResponse, ...]
-    model_version: str
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "account": self.account.stable_key(),
-            "target_game_key": self.target_game_key,
-            "recommended_bucket": self.recommended_bucket,
-            "rank_confidence": self.rank_confidence,
-            "evidence": [item.to_dict() for item in self.evidence],
-            "model_version": self.model_version,
-            "metadata": self.metadata,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class FeedbackSubmitResponse:
-    feedback_id: str
-    status: FeedbackStatus
-    decision: FeedbackDecision
-    source_account: AccountKey
-    candidate_account: AccountKey
-    note: str | None = None
-    metadata: dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "feedback_id": self.feedback_id,
-            "status": self.status,
-            "decision": self.decision,
-            "source_account": self.source_account.stable_key(),
-            "candidate_account": self.candidate_account.stable_key(),
-            "note": self.note,
-            "metadata": self.metadata,
         }
 
 

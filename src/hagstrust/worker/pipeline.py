@@ -7,11 +7,8 @@ from typing import Any, Mapping, Protocol
 
 from hagstrust.adapters.base import GameAdapter, RawArtifact
 from hagstrust.core.canonical import CanonicalMatchBundle
-from hagstrust.core.features import FeatureSet, FingerprintVector
 from hagstrust.core.manifest import BatchArtifact, BatchManifest
 from hagstrust.core.validation import ValidationIssue, ValidationResult
-from hagstrust.features import build_fingerprints
-from hagstrust.vector import VectorPoint, vector_point_from_fingerprint
 
 
 ArtifactPathMap = Mapping[str, str | Path]
@@ -20,9 +17,6 @@ ArtifactPathMap = Mapping[str, str | Path]
 class WorkflowStage(StrEnum):
     VALIDATE = "validate"
     PARSE = "parse"
-    EXTRACT_FEATURES = "extract_features"
-    BUILD_FINGERPRINTS = "build_fingerprints"
-    BUILD_VECTOR_POINTS = "build_vector_points"
 
 
 class StageState(StrEnum):
@@ -72,18 +66,12 @@ class StageResult:
 class WorkflowCounts:
     artifacts: int = 0
     parsed_bundles: int = 0
-    feature_sets: int = 0
-    fingerprints: int = 0
-    vector_points: int = 0
     errors: int = 0
 
     def to_dict(self) -> dict[str, int]:
         return {
             "artifacts": self.artifacts,
             "parsed_bundles": self.parsed_bundles,
-            "feature_sets": self.feature_sets,
-            "fingerprints": self.fingerprints,
-            "vector_points": self.vector_points,
             "errors": self.errors,
         }
 
@@ -99,9 +87,6 @@ class BatchWorkflowResult:
     stages: tuple[StageResult, ...]
     errors: tuple[WorkflowError, ...]
     canonical_bundles: tuple[CanonicalMatchBundle, ...] = ()
-    feature_sets: tuple[FeatureSet, ...] = ()
-    fingerprints: tuple[FingerprintVector, ...] = ()
-    vector_points: tuple[VectorPoint, ...] = ()
 
     def stage(self, stage: WorkflowStage) -> StageResult:
         for item in self.stages:
@@ -124,7 +109,6 @@ class BatchWorkflowResult:
             "validation_warnings": [
                 _validation_issue_to_dict(issue) for issue in self.validation.warnings
             ],
-            "vector_point_ids": [point.id for point in self.vector_points],
         }
 
 
@@ -135,20 +119,6 @@ class RawArtifactFactory(Protocol):
         artifact: BatchArtifact,
         local_path: Path,
     ) -> RawArtifact:
-        ...
-
-
-class FingerprintBuilder(Protocol):
-    def build(
-        self,
-        adapter: GameAdapter,
-        feature_sets: list[FeatureSet],
-    ) -> list[FingerprintVector]:
-        ...
-
-
-class VectorPointBuilder(Protocol):
-    def build(self, fingerprints: list[FingerprintVector]) -> list[VectorPoint]:
         ...
 
 
@@ -182,32 +152,18 @@ class DefaultRawArtifactFactory:
         )
 
 
-class DefaultFingerprintBuilder:
-    def build(
-        self,
-        adapter: GameAdapter,
-        feature_sets: list[FeatureSet],
-    ) -> list[FingerprintVector]:
-        return build_fingerprints(adapter, feature_sets)
-
-
-class DefaultVectorPointBuilder:
-    def build(self, fingerprints: list[FingerprintVector]) -> list[VectorPoint]:
-        return [vector_point_from_fingerprint(item) for item in fingerprints]
-
-
 class BatchWorkflowService:
+    """Validate manifest + parse demos. Feature/fingerprint stages were
+    deprecated alongside the v3 pipeline; ML training is now out-of-band
+    via scripts/extract_motor_tensors.py."""
+
     def __init__(
         self,
         adapter: GameAdapter,
         raw_artifact_factory: RawArtifactFactory | None = None,
-        fingerprint_builder: FingerprintBuilder | None = None,
-        vector_point_builder: VectorPointBuilder | None = None,
     ) -> None:
         self.adapter = adapter
         self.raw_artifact_factory = raw_artifact_factory or DefaultRawArtifactFactory()
-        self.fingerprint_builder = fingerprint_builder or DefaultFingerprintBuilder()
-        self.vector_point_builder = vector_point_builder or DefaultVectorPointBuilder()
 
     def run(
         self,
@@ -275,7 +231,6 @@ class BatchWorkflowService:
                     errors=(workflow_error,),
                 )
             )
-            stages.extend(_skipped_stages_after(WorkflowStage.PARSE))
             return self._result(
                 manifest=manifest,
                 validation=validation,
@@ -292,123 +247,12 @@ class BatchWorkflowService:
             )
         )
 
-        feature_sets: list[FeatureSet] = []
-        try:
-            for bundle in canonical_bundles:
-                feature_sets.extend(self.adapter.extract_features(bundle))
-        except Exception as err:
-            workflow_error = _workflow_error_from_exception(
-                WorkflowStage.EXTRACT_FEATURES,
-                err,
-            )
-            workflow_errors.append(workflow_error)
-            stages.append(
-                StageResult(
-                    stage=WorkflowStage.EXTRACT_FEATURES,
-                    state=StageState.FAILED,
-                    count=len(feature_sets),
-                    reason="feature extraction failed",
-                    errors=(workflow_error,),
-                )
-            )
-            stages.extend(_skipped_stages_after(WorkflowStage.EXTRACT_FEATURES))
-            return self._result(
-                manifest=manifest,
-                validation=validation,
-                stages=stages,
-                errors=workflow_errors,
-                canonical_bundles=canonical_bundles,
-                feature_sets=feature_sets,
-            )
-
-        stages.append(
-            StageResult(
-                stage=WorkflowStage.EXTRACT_FEATURES,
-                state=StageState.COMPLETED,
-                count=len(feature_sets),
-            )
-        )
-
-        fingerprints: list[FingerprintVector] = []
-        try:
-            fingerprints = self.fingerprint_builder.build(self.adapter, feature_sets)
-        except Exception as err:
-            workflow_error = _workflow_error_from_exception(
-                WorkflowStage.BUILD_FINGERPRINTS,
-                err,
-            )
-            workflow_errors.append(workflow_error)
-            stages.append(
-                StageResult(
-                    stage=WorkflowStage.BUILD_FINGERPRINTS,
-                    state=StageState.FAILED,
-                    count=0,
-                    reason="fingerprint building failed",
-                    errors=(workflow_error,),
-                )
-            )
-            stages.extend(_skipped_stages_after(WorkflowStage.BUILD_FINGERPRINTS))
-            return self._result(
-                manifest=manifest,
-                validation=validation,
-                stages=stages,
-                errors=workflow_errors,
-                canonical_bundles=canonical_bundles,
-                feature_sets=feature_sets,
-            )
-
-        stages.append(
-            StageResult(
-                stage=WorkflowStage.BUILD_FINGERPRINTS,
-                state=StageState.COMPLETED,
-                count=len(fingerprints),
-            )
-        )
-
-        vector_points: list[VectorPoint] = []
-        try:
-            vector_points = self.vector_point_builder.build(fingerprints)
-        except Exception as err:
-            workflow_error = _workflow_error_from_exception(
-                WorkflowStage.BUILD_VECTOR_POINTS,
-                err,
-            )
-            workflow_errors.append(workflow_error)
-            stages.append(
-                StageResult(
-                    stage=WorkflowStage.BUILD_VECTOR_POINTS,
-                    state=StageState.FAILED,
-                    count=0,
-                    reason="vector point building failed",
-                    errors=(workflow_error,),
-                )
-            )
-            return self._result(
-                manifest=manifest,
-                validation=validation,
-                stages=stages,
-                errors=workflow_errors,
-                canonical_bundles=canonical_bundles,
-                feature_sets=feature_sets,
-                fingerprints=fingerprints,
-            )
-
-        stages.append(
-            StageResult(
-                stage=WorkflowStage.BUILD_VECTOR_POINTS,
-                state=StageState.COMPLETED,
-                count=len(vector_points),
-            )
-        )
         return self._result(
             manifest=manifest,
             validation=validation,
             stages=stages,
             errors=workflow_errors,
             canonical_bundles=canonical_bundles,
-            feature_sets=feature_sets,
-            fingerprints=fingerprints,
-            vector_points=vector_points,
         )
 
     def _validate(
@@ -448,20 +292,11 @@ class BatchWorkflowService:
         stages: list[StageResult],
         errors: list[WorkflowError],
         canonical_bundles: list[CanonicalMatchBundle] | None = None,
-        feature_sets: list[FeatureSet] | None = None,
-        fingerprints: list[FingerprintVector] | None = None,
-        vector_points: list[VectorPoint] | None = None,
     ) -> BatchWorkflowResult:
         canonical_bundles = canonical_bundles or []
-        feature_sets = feature_sets or []
-        fingerprints = fingerprints or []
-        vector_points = vector_points or []
         counts = WorkflowCounts(
             artifacts=len(manifest.artifacts),
             parsed_bundles=len(canonical_bundles),
-            feature_sets=len(feature_sets),
-            fingerprints=len(fingerprints),
-            vector_points=len(vector_points),
             errors=len(errors),
         )
         return BatchWorkflowResult(
@@ -474,18 +309,12 @@ class BatchWorkflowService:
             stages=tuple(stages),
             errors=tuple(errors),
             canonical_bundles=tuple(canonical_bundles),
-            feature_sets=tuple(feature_sets),
-            fingerprints=tuple(fingerprints),
-            vector_points=tuple(vector_points),
         )
 
 
 _ORDERED_STAGES = (
     WorkflowStage.VALIDATE,
     WorkflowStage.PARSE,
-    WorkflowStage.EXTRACT_FEATURES,
-    WorkflowStage.BUILD_FINGERPRINTS,
-    WorkflowStage.BUILD_VECTOR_POINTS,
 )
 
 

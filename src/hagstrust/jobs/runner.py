@@ -1,13 +1,17 @@
-"""End-to-end analyze job: parse demos -> features -> fingerprints -> DB + Qdrant.
+"""End-to-end analyze job: parse demos -> store match metadata in Postgres.
 
 The runner is async-driven from FastAPI but the CPU-heavy parsing is dispatched
 to a thread pool via `asyncio.to_thread` to avoid blocking the event loop.
 
-Persistence is split into four phases tracked in `processing_jobs.metadata`:
+Persistence stages tracked in `processing_jobs.metadata`:
   1. parsing      — awpy parses demos
-  2. extracting   — features + fingerprints built in-memory
-  3. persisting   — Postgres + Qdrant writes
-  4. done | failed
+  2. persisting   — Postgres writes (Batch / Match / MatchParticipant / Account)
+  3. done | failed
+
+Fingerprint construction + Qdrant indexing were part of the deprecated v3
+pipeline; the motor-encoder ML pipeline runs out-of-band via
+scripts/extract_motor_tensors.py + scripts/precompute_embedding_atlas.py and
+is served from data/ml/ rather than from this runner.
 """
 
 from __future__ import annotations
@@ -23,30 +27,16 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hagstrust.adapters.base import AdapterRegistry, GameAdapter
 from hagstrust.core.canonical import CanonicalParticipant
-from hagstrust.core.features import FeatureSet, FingerprintVector
-from hagstrust.features import build_fingerprints
 from hagstrust.jobs.events import JobEvent, JobEventBus
-from hagstrust.jobs.keys import (
-    aggregated_point_id,
-    per_match_collection_name,
-    per_match_point_id,
-)
 from hagstrust.sdk.batch import PartnerBatchBuilder
 from hagstrust.storage.db.repositories import (
     AccountRepo,
     BatchRepo,
-    FeatureSetRepo,
-    FingerprintRepo,
     JobRepo,
     MatchParticipantRepo,
     MatchRepo,
     get_tenant_id_by_slug,
 )
-from hagstrust.vector import (
-    VectorPoint,
-    collection_name_for_fingerprint,
-)
-from hagstrust.vector.qdrant import QdrantVectorIndex
 from hagstrust.worker.pipeline import (
     BatchWorkflowResult,
     DefaultRawArtifactFactory,
@@ -70,7 +60,6 @@ class AnalyzeJobRunner:
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],
-        qdrant: QdrantVectorIndex,
         registry: AdapterRegistry,
         *,
         tenant_slug: str = "local",
@@ -78,7 +67,6 @@ class AnalyzeJobRunner:
         event_bus: JobEventBus | None = None,
     ) -> None:
         self.session_factory = session_factory
-        self.qdrant = qdrant
         self.registry = registry
         self.tenant_slug = tenant_slug
         self.platform_key = platform_key
@@ -147,12 +135,11 @@ class AnalyzeJobRunner:
                 status="persisting",
                 metadata={
                     "current_stage": "persist",
-                    "feature_sets": result.counts.feature_sets,
-                    "fingerprints": result.counts.fingerprints,
+                    "parsed_bundles": result.counts.parsed_bundles,
                 },
             )
 
-            persisted = await self._persist(job_id, result, adapter, game_key)
+            persisted = await self._persist(job_id, result, game_key)
 
             await self._emit(
                 job_id,
@@ -181,13 +168,9 @@ class AnalyzeJobRunner:
         adapter: GameAdapter,
         game_key: str,
     ) -> BatchWorkflowResult:
-        """Build manifest, parse demos one-at-a-time, build features and
-        fingerprints. Calls ``on_demo_parsed(parsed, total)`` after every
-        successful demo parse so the runner can stream progress updates.
-
-        Returns a ``BatchWorkflowResult`` constructed manually so that the
-        existing ``_persist`` consumer keeps working unchanged.
-        """
+        """Build manifest, parse demos one-at-a-time. Calls
+        ``on_demo_parsed(parsed, total)`` after every successful parse so the
+        runner can stream progress updates."""
         timestamp = _now_utc().strftime("%Y%m%dT%H%M%SZ")
         builder = PartnerBatchBuilder(
             game_key=game_key,
@@ -195,7 +178,11 @@ class AnalyzeJobRunner:
             batch_external_id=f"job-{timestamp}-{uuid.uuid4().hex[:8]}",
             metadata={"tenant_id": self.tenant_slug},
         )
-        artifact_type = adapter.capabilities.supported_artifact_types[0] if adapter.capabilities.supported_artifact_types else "demo"
+        artifact_type = (
+            adapter.capabilities.supported_artifact_types[0]
+            if adapter.capabilities.supported_artifact_types
+            else "demo"
+        )
         artifact_paths: dict[str, Path] = {}
         for demo_path in demo_paths:
             resolved = demo_path.expanduser().resolve()
@@ -250,20 +237,13 @@ class AnalyzeJobRunner:
             try:
                 on_demo_parsed(index + 1, total)
             except Exception:
-                LOGGER.exception("progress callback failed for demo %s", artifact.artifact_external_id)
-
-        feature_sets: list[FeatureSet] = []
-        for bundle in canonical_bundles:
-            feature_sets.extend(adapter.extract_features(bundle))
-
-        fingerprints = build_fingerprints(adapter, feature_sets)
+                LOGGER.exception(
+                    "progress callback failed for demo %s", artifact.artifact_external_id
+                )
 
         counts = WorkflowCounts(
             artifacts=total,
             parsed_bundles=len(canonical_bundles),
-            feature_sets=len(feature_sets),
-            fingerprints=len(fingerprints),
-            vector_points=len(fingerprints),
             errors=0,
         )
         return BatchWorkflowResult(
@@ -276,16 +256,12 @@ class AnalyzeJobRunner:
             stages=(),
             errors=(),
             canonical_bundles=tuple(canonical_bundles),
-            feature_sets=tuple(feature_sets),
-            fingerprints=tuple(fingerprints),
-            vector_points=(),
         )
 
     async def _persist(
         self,
         job_id: uuid.UUID,
         result: BatchWorkflowResult,
-        adapter: GameAdapter,
         game_key: str,
     ) -> dict[str, Any]:
         async with self.session_factory() as session:
@@ -306,17 +282,7 @@ class AnalyzeJobRunner:
             account_ids = await self._upsert_accounts(session, tenant_id, game_key, result)
             match_ids = await self._upsert_matches(session, tenant_id, game_key, result)
             await self._upsert_match_participants(session, account_ids, match_ids, result)
-            await self._upsert_feature_sets(session, tenant_id, account_ids, match_ids, result)
-
-            per_match_points, agg_points = self._build_vector_points(
-                tenant_id, account_ids, match_ids, result, adapter
-            )
-            await self._upsert_aggregated_fingerprints(
-                session, tenant_id, account_ids, agg_points
-            )
             await session.commit()
-
-        await asyncio.to_thread(self._upsert_qdrant, per_match_points, agg_points)
 
         return {
             "batch_id": batch_id,
@@ -392,145 +358,6 @@ class AnalyzeJobRunner:
                     team_name=participant.team,
                 )
 
-    async def _upsert_feature_sets(
-        self,
-        session: AsyncSession,
-        tenant_id: uuid.UUID,
-        account_ids: Mapping[str, uuid.UUID],
-        match_ids: Mapping[str, uuid.UUID],
-        result: BatchWorkflowResult,
-    ) -> None:
-        repo = FeatureSetRepo(session)
-        for feature_set in result.feature_sets:
-            account_id = account_ids.get(feature_set.external_user_id)
-            if account_id is None:
-                continue
-            match_id = (
-                match_ids.get(feature_set.match_external_id)
-                if feature_set.match_external_id
-                else None
-            )
-            await repo.upsert(
-                tenant_id=tenant_id,
-                game_key=feature_set.game_key,
-                platform_key=feature_set.platform_key,
-                account_id=account_id,
-                match_id=match_id,
-                feature_version=feature_set.feature_version,
-                scope=str(feature_set.scope),
-                values=feature_set.values,
-                completeness_score=feature_set.completeness_score,
-                sample_count=feature_set.sample_count,
-            )
-
-    def _build_vector_points(
-        self,
-        tenant_id: uuid.UUID,
-        account_ids: Mapping[str, uuid.UUID],
-        match_ids: Mapping[str, uuid.UUID],
-        result: BatchWorkflowResult,
-        adapter: GameAdapter,
-    ) -> tuple[dict[str, list[VectorPoint]], dict[str, list[tuple[FingerprintVector, VectorPoint]]]]:
-        per_match: dict[str, list[VectorPoint]] = {}
-        for feature_set in result.feature_sets:
-            account_id = account_ids.get(feature_set.external_user_id)
-            match_external_id = feature_set.match_external_id
-            match_id = match_ids.get(match_external_id) if match_external_id else None
-            if account_id is None or match_id is None:
-                continue
-            game_fp = adapter.build_game_fingerprint([feature_set])
-            universal_fp = adapter.map_to_universal_traits([feature_set])
-            for fp in (game_fp, universal_fp):
-                collection = per_match_collection_name(fp.game_key, fp.feature_version)
-                point_id = per_match_point_id(
-                    str(account_id), str(match_id), fp.feature_version
-                )
-                payload = {
-                    "tenant_id": str(tenant_id),
-                    "account_id": str(account_id),
-                    "match_id": str(match_id),
-                    "external_user_id": feature_set.external_user_id,
-                    "external_match_id": match_external_id,
-                    "game_key": fp.game_key,
-                    "feature_version": fp.feature_version,
-                    "sample_count": fp.sample_count,
-                    "completeness_score": fp.completeness_score,
-                    "canonical_name": feature_set.metadata.get("canonical_name"),
-                }
-                per_match.setdefault(collection, []).append(
-                    VectorPoint(id=point_id, vector=fp.vector, payload=payload)
-                )
-
-        aggregated: dict[str, list[tuple[FingerprintVector, VectorPoint]]] = {}
-        for fp in build_fingerprints(adapter, list(result.feature_sets)):
-            account_id = account_ids.get(fp.external_user_id)
-            if account_id is None:
-                continue
-            collection = collection_name_for_fingerprint(fp)
-            point_id = aggregated_point_id(
-                str(tenant_id),
-                fp.game_key,
-                fp.platform_key,
-                fp.external_user_id,
-                fp.feature_version,
-            )
-            payload = {
-                "tenant_id": str(tenant_id),
-                "account_id": str(account_id),
-                "external_user_id": fp.external_user_id,
-                "game_key": fp.game_key,
-                "feature_version": fp.feature_version,
-                "sample_count": fp.sample_count,
-                "completeness_score": fp.completeness_score,
-            }
-            aggregated.setdefault(collection, []).append(
-                (fp, VectorPoint(id=point_id, vector=fp.vector, payload=payload))
-            )
-        return per_match, aggregated
-
-    async def _upsert_aggregated_fingerprints(
-        self,
-        session: AsyncSession,
-        tenant_id: uuid.UUID,
-        account_ids: Mapping[str, uuid.UUID],
-        aggregated: dict[str, list[tuple[FingerprintVector, VectorPoint]]],
-    ) -> None:
-        repo = FingerprintRepo(session)
-        for collection, items in aggregated.items():
-            for fp, point in items:
-                account_id = account_ids.get(fp.external_user_id)
-                if account_id is None:
-                    continue
-                await repo.upsert(
-                    tenant_id=tenant_id,
-                    game_key=fp.game_key,
-                    platform_key=fp.platform_key,
-                    account_id=account_id,
-                    feature_version=fp.feature_version,
-                    qdrant_collection=collection,
-                    qdrant_point_id=point.id,
-                    vector_checksum=fp.checksum_input(),
-                    sample_count=fp.sample_count,
-                    completeness_score=fp.completeness_score,
-                )
-
-    def _upsert_qdrant(
-        self,
-        per_match: dict[str, list[VectorPoint]],
-        aggregated: dict[str, list[tuple[FingerprintVector, VectorPoint]]],
-    ) -> None:
-        for collection, points in per_match.items():
-            if not points:
-                continue
-            self.qdrant.ensure_collection(collection, len(points[0].vector))
-            self.qdrant.upsert(collection, points)
-        for collection, items in aggregated.items():
-            if not items:
-                continue
-            points = [point for _, point in items]
-            self.qdrant.ensure_collection(collection, len(points[0].vector))
-            self.qdrant.upsert(collection, points)
-
     async def _emit(
         self,
         job_id: uuid.UUID,
@@ -541,9 +368,6 @@ class AnalyzeJobRunner:
         started_at: datetime | None = None,
         finished_at: datetime | None = None,
     ) -> None:
-        """Persist the partial update, then publish a JobEvent reflecting the
-        merged post-update job state so WS subscribers see exactly what the DB
-        now holds."""
         async with self.session_factory() as session:
             repo = JobRepo(session)
             await repo.update_status(

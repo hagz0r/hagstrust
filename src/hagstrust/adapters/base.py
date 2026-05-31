@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Protocol
 
 from hagstrust.core.canonical import CanonicalMatchBundle
-from hagstrust.core.features import FeatureSet, FingerprintVector
 from hagstrust.core.manifest import BatchManifest
 from hagstrust.core.validation import ValidationResult
 
@@ -35,6 +34,11 @@ class RawArtifact:
 
 
 class GameAdapter(Protocol):
+    """Game-specific adapter that turns a raw match artifact into the
+    canonical bundle. Feature/fingerprint stages were part of the v3
+    pipeline and have been removed; the motor-encoder pipeline operates
+    out-of-band on stored tensors."""
+
     game_key: str
     adapter_version: str
     feature_version: str
@@ -44,15 +48,6 @@ class GameAdapter(Protocol):
         ...
 
     def parse_artifact(self, artifact: RawArtifact) -> CanonicalMatchBundle:
-        ...
-
-    def extract_features(self, bundle: CanonicalMatchBundle) -> list[FeatureSet]:
-        ...
-
-    def build_game_fingerprint(self, features: list[FeatureSet]) -> FingerprintVector:
-        ...
-
-    def map_to_universal_traits(self, features: list[FeatureSet]) -> FingerprintVector:
         ...
 
 

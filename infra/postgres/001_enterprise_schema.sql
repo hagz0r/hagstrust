@@ -120,40 +120,6 @@ CREATE TABLE IF NOT EXISTS match_participants (
   UNIQUE (match_id, account_id)
 );
 
-CREATE TABLE IF NOT EXISTS feature_sets (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id),
-  game_key TEXT NOT NULL REFERENCES games(key),
-  platform_key TEXT NOT NULL REFERENCES platforms(key),
-  account_id UUID NOT NULL REFERENCES accounts(id),
-  match_id UUID REFERENCES matches(id),
-  feature_version TEXT NOT NULL,
-  scope TEXT NOT NULL,
-  values JSONB NOT NULL,
-  completeness_score DOUBLE PRECISION NOT NULL DEFAULT 1.0,
-  sample_count INTEGER NOT NULL DEFAULT 0,
-  metadata JSONB NOT NULL DEFAULT '{}',
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (account_id, match_id, feature_version, scope)
-);
-
-CREATE TABLE IF NOT EXISTS fingerprints (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  tenant_id UUID NOT NULL REFERENCES tenants(id),
-  game_key TEXT NOT NULL,
-  platform_key TEXT NOT NULL,
-  account_id UUID NOT NULL REFERENCES accounts(id),
-  feature_version TEXT NOT NULL,
-  qdrant_collection TEXT NOT NULL,
-  qdrant_point_id TEXT NOT NULL,
-  vector_checksum TEXT NOT NULL,
-  sample_count INTEGER NOT NULL,
-  completeness_score DOUBLE PRECISION NOT NULL,
-  metadata JSONB NOT NULL DEFAULT '{}',
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (account_id, feature_version, game_key)
-);
-
 CREATE TABLE IF NOT EXISTS global_player_clusters (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   confidence DOUBLE PRECISION NOT NULL DEFAULT 0.0,
@@ -215,16 +181,6 @@ CREATE INDEX IF NOT EXISTS accounts_external_lookup_idx
 
 CREATE INDEX IF NOT EXISTS matches_external_lookup_idx
   ON matches (tenant_id, game_key, platform_key, external_match_id);
-
-CREATE INDEX IF NOT EXISTS feature_sets_account_version_idx
-  ON feature_sets (account_id, feature_version, scope);
-
-CREATE UNIQUE INDEX IF NOT EXISTS feature_sets_account_scope_null_match_uidx
-  ON feature_sets (account_id, feature_version, scope)
-  WHERE match_id IS NULL;
-
-CREATE INDEX IF NOT EXISTS fingerprints_collection_idx
-  ON fingerprints (qdrant_collection, feature_version);
 
 CREATE INDEX IF NOT EXISTS account_link_edges_review_idx
   ON account_link_edges (status, link_confidence DESC);

@@ -17,8 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from hagstrust.storage.db.models import (
     Account,
     Batch,
-    FeatureSetRow,
-    Fingerprint,
     Match,
     MatchParticipant,
     ProcessingJob,
@@ -134,120 +132,6 @@ class MatchParticipantRepo:
             )
         )
         await self.session.execute(stmt)
-
-
-class FeatureSetRepo:
-    def __init__(self, session: AsyncSession) -> None:
-        self.session = session
-
-    async def upsert(
-        self,
-        *,
-        tenant_id: uuid.UUID,
-        game_key: str,
-        platform_key: str,
-        account_id: uuid.UUID,
-        match_id: uuid.UUID | None,
-        feature_version: str,
-        scope: str,
-        values: dict[str, Any],
-        completeness_score: float,
-        sample_count: int,
-        metadata: dict[str, Any] | None = None,
-    ) -> uuid.UUID:
-        stmt = (
-            pg_insert(FeatureSetRow)
-            .values(
-                tenant_id=tenant_id,
-                game_key=game_key,
-                platform_key=platform_key,
-                account_id=account_id,
-                match_id=match_id,
-                feature_version=feature_version,
-                scope=scope,
-                values=values,
-                completeness_score=completeness_score,
-                sample_count=sample_count,
-                metadata_=metadata or {},
-            )
-            .on_conflict_do_update(
-                index_elements=["account_id", "match_id", "feature_version", "scope"],
-                set_={
-                    "values": values,
-                    "completeness_score": completeness_score,
-                    "sample_count": sample_count,
-                    "metadata": metadata or {},
-                },
-            )
-            .returning(FeatureSetRow.id)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one()
-
-    async def list_by_account_and_version(
-        self,
-        account_id: uuid.UUID,
-        feature_version: str,
-    ) -> Sequence[FeatureSetRow]:
-        stmt = (
-            select(FeatureSetRow)
-            .where(FeatureSetRow.account_id == account_id)
-            .where(FeatureSetRow.feature_version == feature_version)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalars().all()
-
-
-class FingerprintRepo:
-    def __init__(self, session: AsyncSession) -> None:
-        self.session = session
-
-    async def upsert(
-        self,
-        *,
-        tenant_id: uuid.UUID,
-        game_key: str,
-        platform_key: str,
-        account_id: uuid.UUID,
-        feature_version: str,
-        qdrant_collection: str,
-        qdrant_point_id: str,
-        vector_checksum: str,
-        sample_count: int,
-        completeness_score: float,
-        metadata: dict[str, Any] | None = None,
-    ) -> uuid.UUID:
-        stmt = (
-            pg_insert(Fingerprint)
-            .values(
-                tenant_id=tenant_id,
-                game_key=game_key,
-                platform_key=platform_key,
-                account_id=account_id,
-                feature_version=feature_version,
-                qdrant_collection=qdrant_collection,
-                qdrant_point_id=qdrant_point_id,
-                vector_checksum=vector_checksum,
-                sample_count=sample_count,
-                completeness_score=completeness_score,
-                metadata_=metadata or {},
-            )
-            .on_conflict_do_update(
-                index_elements=["account_id", "feature_version", "game_key"],
-                set_={
-                    "qdrant_collection": qdrant_collection,
-                    "qdrant_point_id": qdrant_point_id,
-                    "vector_checksum": vector_checksum,
-                    "sample_count": sample_count,
-                    "completeness_score": completeness_score,
-                    "metadata": metadata or {},
-                    "updated_at": datetime.utcnow(),
-                },
-            )
-            .returning(Fingerprint.id)
-        )
-        result = await self.session.execute(stmt)
-        return result.scalar_one()
 
 
 class BatchRepo:

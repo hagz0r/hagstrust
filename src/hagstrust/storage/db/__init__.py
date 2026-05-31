@@ -8,8 +8,6 @@ from hagstrust.storage.db.engine import (
 from hagstrust.storage.db.repositories import (
     AccountRepo,
     BatchRepo,
-    FeatureSetRepo,
-    FingerprintRepo,
     JobRepo,
     MatchParticipantRepo,
     MatchRepo,
@@ -20,8 +18,6 @@ __all__ = [
     "AccountRepo",
     "BatchRepo",
     "DBConfig",
-    "FeatureSetRepo",
-    "FingerprintRepo",
     "JobRepo",
     "MatchParticipantRepo",
     "MatchRepo",

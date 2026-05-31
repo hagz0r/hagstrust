@@ -5,14 +5,6 @@ from hagstrust.core.canonical import (
     CanonicalMatchBundle,
     CanonicalParticipant,
 )
-from hagstrust.core.features import (
-    FeatureField,
-    FeatureSet,
-    FeatureSpec,
-    FeatureScope,
-    FingerprintVector,
-    UNIVERSAL_TRAITS_V1,
-)
 from hagstrust.core.identity import (
     AccountKey,
     AccountLinkCandidate,
@@ -38,17 +30,11 @@ __all__ = [
     "CanonicalEvent",
     "CanonicalMatchBundle",
     "CanonicalParticipant",
-    "FeatureField",
-    "FeatureScope",
-    "FeatureSet",
-    "FeatureSpec",
-    "FingerprintVector",
     "IdentitySignal",
     "LinkEvidence",
     "OptionalIdentitySignals",
     "RankSnapshot",
     "TenantNetworkPolicy",
-    "UNIVERSAL_TRAITS_V1",
     "ValidationIssue",
     "ValidationResult",
 ]

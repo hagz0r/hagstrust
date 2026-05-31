@@ -1,5 +1,4 @@
 import type {
-  AccountKeyInput,
   AdapterListingResponse,
   AnalyzeFromUrlsRequest,
   AnalyzeJobCreatedResponse,
@@ -12,19 +11,14 @@ import type {
   IdentifiableMatchesResponse,
   IdentifyMatchResponse,
   BatchStatusResponse,
-  FeedbackSubmitRequest,
-  FeedbackSubmitResponse,
   GamesListResponse,
   HealthResponse,
   JobPlayersResponse,
   JobStatusResponse,
-  LinkedCandidatesResponse,
   MapData,
   MatchListResponse,
   MatchPositionsResponse,
   NeighborsResponse,
-  SimilaritySearchRequest,
-  SimilaritySearchResponse,
 } from "./types";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:8000";
@@ -134,22 +128,6 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
       return request<BatchStatusResponse>(baseUrl, path, { method: "GET" }, signal);
     },
 
-    listLinkedCandidates: ({ tenant_id, game_key, platform_key, external_user_id, limit }, signal) => {
-      const path =
-        `/v1/accounts/${encodeSegment(tenant_id)}/${encodeSegment(game_key)}` +
-        `/${encodeSegment(platform_key)}/${encodeSegment(external_user_id)}/linked-candidates` +
-        buildQuery({ limit });
-      return request<LinkedCandidatesResponse>(baseUrl, path, { method: "GET" }, signal);
-    },
-
-    submitFeedback: (payload: FeedbackSubmitRequest, signal) =>
-      request<FeedbackSubmitResponse>(
-        baseUrl,
-        "/v1/feedback/link",
-        { method: "POST", body: JSON.stringify(payload) },
-        signal,
-      ),
-
     createAnalyzeJob: (files: File[], options?: AnalyzeJobUploadOptions) =>
       uploadAnalyzeJob(baseUrl, files, options),
 
@@ -196,14 +174,6 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
         baseUrl,
         `/v1/jobs/${encodeSegment(jobId)}/players`,
         { method: "GET" },
-        signal,
-      ),
-
-    searchSimilar: (payload: SimilaritySearchRequest, signal) =>
-      request<SimilaritySearchResponse>(
-        baseUrl,
-        "/v1/similarity/search",
-        { method: "POST", body: JSON.stringify(payload) },
         signal,
       ),
 

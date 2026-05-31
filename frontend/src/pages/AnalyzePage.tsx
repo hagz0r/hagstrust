@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+﻿import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   CircleAlert,
-  CircleCheckBig,
   Download,
   Link as LinkIcon,
   Loader2,
   RefreshCw,
-  Search,
   Upload,
   Users,
   X,
@@ -31,10 +29,7 @@ import type {
   AnalyzeJobStatus,
   Game,
   JobStatusResponse,
-  MatchItem,
   PlayerItem,
-  SimilarityCandidate,
-  SimilarityScope,
   UploadProgress,
 } from "@/api/types";
 import { useApiResource, useLazyAction } from "@/hooks/useApiResource";
@@ -218,7 +213,7 @@ function UrlCard({
               <Download />
             )}
             {submit.state.isLoading
-              ? "Submitting…"
+              ? "Submittingâ€¦"
               : urls.length === 0
                 ? "Paste URLs first"
                 : `Download + analyze ${urls.length} URL${urls.length === 1 ? "" : "s"}`}
@@ -340,8 +335,8 @@ function UploadCard({
           ) : (
             <code className="text-foreground">artifact</code>
           )}{" "}
-          files. Hagstrust parses each artifact, builds per-match and aggregated
-          fingerprints, and indexes them for similarity search.
+          files. Hagstrust parses each artifact and stores match metadata for
+          inspection on the heatmap and embedding pages.
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -455,7 +450,7 @@ function UploadCard({
             >
               {upload.state.isLoading ? <Loader2 className="animate-spin" /> : <Upload />}
               {upload.state.isLoading
-                ? "Uploading…"
+                ? "Uploadingâ€¦"
                 : files.length === 0
                   ? "Pick files first"
                   : `Analyze ${files.length} demo${files.length === 1 ? "" : "s"}`}
@@ -540,7 +535,7 @@ function JobProgressCard({
           <div className="grid gap-4">
             <ParseProgressBar job={job} />
             <div className="grid gap-2 md:grid-cols-4">
-              <Stat label="Stage" value={job.current_stage ?? "—"} />
+              <Stat label="Stage" value={job.current_stage ?? "â€”"} />
               <Stat label="Demos" value={job.total_demos ?? 0} />
               <Stat label="Feature sets" value={job.feature_sets ?? 0} />
               <Stat label="Fingerprints" value={job.fingerprints ?? 0} />
@@ -574,7 +569,7 @@ function ParseProgressBar({ job }: { job: JobStatusResponse }) {
       <div className="grid gap-1.5">
         <div className="flex justify-between text-xs">
           <span className="text-muted-foreground">
-            Downloading + extracting archive {Math.min(downloaded + 1, totalUrls)} of {totalUrls}…
+            Downloading + extracting archive {Math.min(downloaded + 1, totalUrls)} of {totalUrls}â€¦
           </span>
           <span className="tabular-nums">{downloaded}/{totalUrls}</span>
         </div>
@@ -598,8 +593,8 @@ function ParseProgressBar({ job }: { job: JobStatusResponse }) {
   const pct = Math.round(ratio * 100);
   const label =
     job.status === "persisting"
-      ? `Persisting to Postgres + Qdrant…`
-      : `Parsing demo ${Math.min(parsed + 1, total)} of ${total}…`;
+      ? `Persisting to Postgres + Qdrantâ€¦`
+      : `Parsing demo ${Math.min(parsed + 1, total)} of ${total}â€¦`;
   return (
     <div className="grid gap-1.5">
       <div className="flex justify-between text-xs">
@@ -631,19 +626,15 @@ function SourceBadge({ source }: { source: "ws" | "polling" | "initial" }) {
   );
 }
 
-function PlayerWorkspace({ game, jobId }: { game: Game; jobId: string }) {
+function PlayerWorkspace({ jobId }: { game: Game; jobId: string }) {
   const players = useApiResource(
     (signal) => apiClient.getJobPlayers(jobId, signal),
     [jobId],
   );
 
   const list = players.data?.players ?? [];
-
-  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
-  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
-  const [scope, setScope] = useState<SimilarityScope>("per_match");
-  const [topN, setTopN] = useState<number>(5);
   const [filter, setFilter] = useState("");
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     if (!filter.trim()) return list;
@@ -654,50 +645,6 @@ function PlayerWorkspace({ game, jobId }: { game: Game; jobId: string }) {
         player.external_user_id.toLowerCase().includes(needle),
     );
   }, [filter, list]);
-
-  const selectedPlayer = useMemo(
-    () => list.find((player) => player.account_id === selectedAccountId) ?? null,
-    [list, selectedAccountId],
-  );
-
-  // When player changes, default match to their first match.
-  useEffect(() => {
-    if (!selectedPlayer) {
-      setSelectedMatchId(null);
-      return;
-    }
-    const stillValid = selectedPlayer.matches.some(
-      (match) => match.match_id === selectedMatchId,
-    );
-    if (!stillValid) {
-      setSelectedMatchId(selectedPlayer.matches[0]?.match_id ?? null);
-    }
-  }, [selectedPlayer, selectedMatchId]);
-
-  const search = useLazyAction(
-    (
-      args: {
-        account_id: string;
-        match_id?: string | null;
-        feature_version: string;
-        scope: SimilarityScope;
-        top_n: number;
-      },
-      signal,
-    ) => apiClient.searchSimilar(args, signal),
-  );
-
-  async function runSearch() {
-    if (!selectedAccountId) return;
-    if (scope === "per_match" && !selectedMatchId) return;
-    await search.run({
-      account_id: selectedAccountId,
-      match_id: scope === "per_match" ? selectedMatchId : null,
-      feature_version: game.feature_version,
-      scope,
-      top_n: topN,
-    });
-  }
 
   if (players.isLoading && players.data === null) {
     return (
@@ -747,72 +694,34 @@ function PlayerWorkspace({ game, jobId }: { game: Game; jobId: string }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Users size={18} />
-          Find similar players
+          Players in this job
         </CardTitle>
         <CardDescription>
-          Pick a player; per-match search asks &quot;is this same player in another match?&quot;,
-          aggregated search asks &quot;who plays similarly overall?&quot;.
+          For cross-match identity, open the Embedding Atlas or Neighbor Explorer.
         </CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-6">
-        <div className="grid gap-3 md:grid-cols-[260px_1fr]">
-          <div className="grid gap-2">
-            <Label htmlFor="player-filter" className="text-xs uppercase tracking-wide text-muted-foreground">
-              Player
-            </Label>
-            <Input
-              id="player-filter"
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder={`Filter ${list.length} players…`}
-              value={filter}
-            />
-            <ul className="max-h-[420px] overflow-auto rounded-md border border-border bg-card/40">
-              {filtered.length === 0 ? (
-                <li className="px-3 py-6 text-center text-xs text-muted-foreground">
-                  No matches.
-                </li>
-              ) : (
-                filtered.map((player) => (
-                  <PlayerRow
-                    isActive={player.account_id === selectedAccountId}
-                    key={player.account_id}
-                    onSelect={() => setSelectedAccountId(player.account_id)}
-                    player={player}
-                  />
-                ))
-              )}
-            </ul>
-          </div>
-
-          <div className="grid gap-4">
-            <SearchControls
-              disabled={!selectedAccountId || (scope === "per_match" && !selectedMatchId)}
-              isLoading={search.state.isLoading}
-              onRun={runSearch}
-              onScopeChange={setScope}
-              onTopNChange={setTopN}
-              scope={scope}
-              topN={topN}
-            />
-
-            {selectedPlayer && scope === "per_match" ? (
-              <MatchPicker
-                matches={selectedPlayer.matches}
-                onSelect={setSelectedMatchId}
-                selectedMatchId={selectedMatchId}
+      <CardContent className="grid gap-3">
+        <Input
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder={`Filter ${list.length} players…`}
+          value={filter}
+        />
+        <ul className="max-h-[420px] overflow-auto rounded-md border border-border bg-card/40">
+          {filtered.length === 0 ? (
+            <li className="px-3 py-6 text-center text-xs text-muted-foreground">
+              No matches.
+            </li>
+          ) : (
+            filtered.map((player) => (
+              <PlayerRow
+                isActive={player.account_id === selectedAccountId}
+                key={player.account_id}
+                onSelect={() => setSelectedAccountId(player.account_id)}
+                player={player}
               />
-            ) : null}
-
-            <Separator />
-
-            <ResultsPanel
-              error={search.state.error}
-              isLoading={search.state.isLoading}
-              result={search.state.data}
-              selectedPlayer={selectedPlayer}
-            />
-          </div>
-        </div>
+            ))
+          )}
+        </ul>
       </CardContent>
     </Card>
   );
@@ -854,254 +763,6 @@ function PlayerRow({
   );
 }
 
-function SearchControls({
-  scope,
-  topN,
-  onScopeChange,
-  onTopNChange,
-  disabled,
-  isLoading,
-  onRun,
-}: {
-  scope: SimilarityScope;
-  topN: number;
-  onScopeChange: (scope: SimilarityScope) => void;
-  onTopNChange: (topN: number) => void;
-  disabled: boolean;
-  isLoading: boolean;
-  onRun: () => void;
-}) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-[1fr_140px_auto] sm:items-end">
-      <div className="grid gap-1.5">
-        <Label className="text-xs uppercase tracking-wide text-muted-foreground">Scope</Label>
-        <div className="inline-flex rounded-md border border-border bg-card p-1">
-          <ScopeButton
-            isActive={scope === "per_match"}
-            label="Per match"
-            onClick={() => onScopeChange("per_match")}
-          />
-          <ScopeButton
-            isActive={scope === "aggregated"}
-            label="Aggregated"
-            onClick={() => onScopeChange("aggregated")}
-          />
-        </div>
-      </div>
-      <div className="grid gap-1.5">
-        <Label className="text-xs uppercase tracking-wide text-muted-foreground" htmlFor="topn">
-          Top N
-        </Label>
-        <Input
-          id="topn"
-          max={50}
-          min={1}
-          onChange={(event) => onTopNChange(Math.max(1, Math.min(50, Number(event.target.value) || 1)))}
-          type="number"
-          value={topN}
-        />
-      </div>
-      <Button disabled={disabled || isLoading} onClick={onRun} type="button">
-        {isLoading ? <Loader2 className="animate-spin" /> : <Search />}
-        Search
-      </Button>
-    </div>
-  );
-}
-
-function ScopeButton({
-  label,
-  isActive,
-  onClick,
-}: {
-  label: string;
-  isActive: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      aria-pressed={isActive}
-      className={cn(
-        "rounded-sm px-3 py-1.5 text-xs font-medium",
-        isActive
-          ? "bg-accent text-accent-foreground"
-          : "text-muted-foreground hover:text-foreground",
-      )}
-      onClick={onClick}
-      type="button"
-    >
-      {label}
-    </button>
-  );
-}
-
-function MatchPicker({
-  matches,
-  selectedMatchId,
-  onSelect,
-}: {
-  matches: MatchItem[];
-  selectedMatchId: string | null;
-  onSelect: (matchId: string) => void;
-}) {
-  if (matches.length === 0) return null;
-  return (
-    <div className="grid gap-1.5">
-      <Label className="text-xs uppercase tracking-wide text-muted-foreground">Source match</Label>
-      <div className="flex flex-wrap gap-1.5">
-        {matches.map((match) => {
-          const isActive = match.match_id === selectedMatchId;
-          return (
-            <button
-              aria-pressed={isActive}
-              className={cn(
-                "rounded-md border border-border px-2.5 py-1 text-xs",
-                isActive ? "bg-accent text-accent-foreground" : "bg-card hover:bg-accent/40",
-              )}
-              key={match.match_id}
-              onClick={() => onSelect(match.match_id)}
-              type="button"
-            >
-              <span className="font-medium">{match.external_match_id}</span>
-              {match.map_name ? (
-                <span className="ml-1 text-muted-foreground">· {match.map_name}</span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function ResultsPanel({
-  result,
-  isLoading,
-  error,
-  selectedPlayer,
-}: {
-  result: { candidates: SimilarityCandidate[]; scope: string } | null;
-  isLoading: boolean;
-  error: string | null;
-  selectedPlayer: PlayerItem | null;
-}) {
-  if (!selectedPlayer) {
-    return (
-      <EmptyState
-        description="Pick a player on the left to enable search."
-        title="No player selected"
-      />
-    );
-  }
-  if (isLoading) {
-    return (
-      <div className="grid gap-2">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Skeleton className="h-10 w-full" key={index} />
-        ))}
-      </div>
-    );
-  }
-  if (error) {
-    return <ErrorState message={error} title="Search failed" />;
-  }
-  if (!result) {
-    return (
-      <EmptyState
-        description="Configure scope + top N, then press Search."
-        title="No results yet"
-      />
-    );
-  }
-  if (result.candidates.length === 0) {
-    return (
-      <EmptyState
-        description="The vector index returned no peers for this configuration."
-        title="No similar players found"
-      />
-    );
-  }
-
-  return (
-    <div className="overflow-hidden rounded-md border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-card text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 text-left font-medium">#</th>
-            <th className="px-3 py-2 text-left font-medium">Player</th>
-            <th className="px-3 py-2 text-left font-medium">Match</th>
-            <th className="px-3 py-2 text-right font-medium">Similarity</th>
-            <th className="px-3 py-2 text-right font-medium">Confidence</th>
-          </tr>
-        </thead>
-        <tbody>
-          {result.candidates.map((candidate, index) => (
-            <CandidateRow candidate={candidate} index={index} key={`${candidate.account_id}-${candidate.match_id ?? "agg"}`} />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function CandidateRow({
-  candidate,
-  index,
-}: {
-  candidate: SimilarityCandidate;
-  index: number;
-}) {
-  const name = candidate.canonical_name ?? candidate.external_user_id;
-  return (
-    <tr
-      className={cn(
-        "border-t border-border",
-        candidate.same_player && "bg-emerald-500/10",
-      )}
-    >
-      <td className="px-3 py-2 text-muted-foreground tabular-nums">{index + 1}</td>
-      <td className="px-3 py-2">
-        <div className="flex items-center gap-2">
-          {candidate.same_player ? (
-            <CircleCheckBig className="size-3.5 text-emerald-400" />
-          ) : null}
-          <div className="min-w-0">
-            <div className="truncate font-medium">{name}</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {candidate.external_user_id}
-            </div>
-          </div>
-        </div>
-      </td>
-      <td className="px-3 py-2">
-        {candidate.external_match_id ? (
-          <div className="text-xs">
-            <div className="font-medium">{candidate.external_match_id}</div>
-            {candidate.map_name ? (
-              <div className="text-muted-foreground">{candidate.map_name}</div>
-            ) : null}
-          </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">—</span>
-        )}
-      </td>
-      <td className="px-3 py-2 text-right tabular-nums">{candidate.similarity.toFixed(4)}</td>
-      <td className="px-3 py-2 text-right">
-        <ConfidenceBadge value={candidate.confidence} />
-      </td>
-    </tr>
-  );
-}
-
-function ConfidenceBadge({ value }: { value: number }) {
-  const variant: "success" | "warning" | "muted" =
-    value >= 0.9 ? "success" : value >= 0.7 ? "warning" : "muted";
-  return (
-    <Badge className="tabular-nums" variant={variant}>
-      {value.toFixed(4)}
-    </Badge>
-  );
-}
 
 function StatusBadge({ status }: { status: AnalyzeJobStatus }) {
   const variant =
@@ -1180,7 +841,7 @@ function UploadProgressBar({ progress }: { progress: UploadProgress }) {
     <div className="grid gap-1.5">
       <div className="flex justify-between text-xs">
         <span className="text-muted-foreground">
-          Uploading… {formatBytes(progress.loaded)} / {formatBytes(progress.total)}
+          Uploadingâ€¦ {formatBytes(progress.loaded)} / {formatBytes(progress.total)}
         </span>
         <span className="tabular-nums">{pct}%</span>
       </div>

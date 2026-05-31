@@ -12,10 +12,6 @@ class ProcessingStage(StrEnum):
     VALIDATE_MANIFEST = "validate_manifest"
     STORE_ARTIFACTS = "store_artifacts"
     PARSE_CANONICAL = "parse_canonical"
-    EXTRACT_FEATURES = "extract_features"
-    BUILD_FINGERPRINTS = "build_fingerprints"
-    INDEX_FINGERPRINTS = "index_fingerprints"
-    GENERATE_CANDIDATES = "generate_candidates"
 
 
 class StepState(StrEnum):
@@ -72,10 +68,6 @@ def build_batch_processing_plan(
             WorkflowStep(ProcessingStage.VALIDATE_MANIFEST, StepState.READY),
             WorkflowStep(ProcessingStage.STORE_ARTIFACTS, StepState.PENDING),
             WorkflowStep(ProcessingStage.PARSE_CANONICAL, StepState.PENDING),
-            WorkflowStep(ProcessingStage.EXTRACT_FEATURES, StepState.PENDING),
-            WorkflowStep(ProcessingStage.BUILD_FINGERPRINTS, StepState.PENDING),
-            WorkflowStep(ProcessingStage.INDEX_FINGERPRINTS, StepState.PENDING),
-            WorkflowStep(ProcessingStage.GENERATE_CANDIDATES, StepState.PENDING),
         )
     else:
         reason = "manifest validation failed"
@@ -83,10 +75,6 @@ def build_batch_processing_plan(
             WorkflowStep(ProcessingStage.VALIDATE_MANIFEST, StepState.BLOCKED, reason),
             WorkflowStep(ProcessingStage.STORE_ARTIFACTS, StepState.BLOCKED, reason),
             WorkflowStep(ProcessingStage.PARSE_CANONICAL, StepState.BLOCKED, reason),
-            WorkflowStep(ProcessingStage.EXTRACT_FEATURES, StepState.BLOCKED, reason),
-            WorkflowStep(ProcessingStage.BUILD_FINGERPRINTS, StepState.BLOCKED, reason),
-            WorkflowStep(ProcessingStage.INDEX_FINGERPRINTS, StepState.BLOCKED, reason),
-            WorkflowStep(ProcessingStage.GENERATE_CANDIDATES, StepState.BLOCKED, reason),
         )
 
     return BatchProcessingPlan(

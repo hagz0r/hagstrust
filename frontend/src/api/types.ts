@@ -6,14 +6,6 @@ export type BatchStatus =
   | "completed"
   | "failed";
 
-export type FeedbackDecision =
-  | "confirmed_link"
-  | "false_positive"
-  | "ignored"
-  | "escalated";
-
-export type FeedbackStatus = "accepted";
-
 export type AccountKeyInput = {
   tenant_id: string;
   game_key: string;
@@ -57,31 +49,6 @@ export type BatchStatusResponse = {
   errors: string[];
 };
 
-export type EvidenceItem = {
-  kind: string;
-  score: number;
-  description: string;
-  metadata: Record<string, unknown>;
-};
-
-export type LinkedCandidate = {
-  source_account: string;
-  candidate_account: string;
-  similarity_score: number;
-  link_confidence: number;
-  evidence: EvidenceItem[];
-  model_version: string;
-  metadata: Record<string, unknown>;
-};
-
-export type LinkedCandidatesResponse = {
-  source_account: string;
-  candidates: LinkedCandidate[];
-  total_count: number;
-  model_version: string;
-  metadata: Record<string, unknown>;
-};
-
 export type AdapterCapabilities = {
   supports_batch_artifacts: boolean;
   supports_lazy_fetch: boolean;
@@ -100,24 +67,6 @@ export type Adapter = {
 export type AdapterListingResponse = {
   adapters: Adapter[];
   count: number;
-};
-
-export type FeedbackSubmitResponse = {
-  feedback_id: string;
-  status: FeedbackStatus;
-  decision: FeedbackDecision;
-  source_account: string;
-  candidate_account: string;
-  note: string | null;
-  metadata: Record<string, unknown>;
-};
-
-export type FeedbackSubmitRequest = {
-  source_account: AccountKeyInput;
-  candidate_account: AccountKeyInput;
-  decision: FeedbackDecision;
-  note?: string;
-  metadata?: Record<string, unknown>;
 };
 
 export type HealthResponse = { status: string };
@@ -190,39 +139,6 @@ export type PlayerItem = {
 export type JobPlayersResponse = {
   job_id: string;
   players: PlayerItem[];
-};
-
-export type SimilarityScope = "per_match" | "aggregated";
-
-export type SimilaritySearchRequest = {
-  account_id: string;
-  match_id?: string | null;
-  feature_version?: string;
-  scope: SimilarityScope;
-  top_n?: number;
-};
-
-export type SimilarityCandidate = {
-  account_id: string;
-  external_user_id: string;
-  canonical_name: string | null;
-  match_id: string | null;
-  external_match_id: string | null;
-  map_name: string | null;
-  similarity: number;
-  confidence: number;
-  sample_count: number | null;
-  completeness_score: number | null;
-  same_player: boolean;
-};
-
-export type SimilaritySearchResponse = {
-  source_account_id: string;
-  source_external_user_id: string;
-  source_match_id: string | null;
-  feature_version: string;
-  scope: string;
-  candidates: SimilarityCandidate[];
 };
 
 export type UploadProgress = {
@@ -413,14 +329,6 @@ export type ApiClient = {
     },
     signal?: AbortSignal,
   ): Promise<BatchStatusResponse>;
-  listLinkedCandidates(
-    params: AccountKeyInput & { limit?: number },
-    signal?: AbortSignal,
-  ): Promise<LinkedCandidatesResponse>;
-  submitFeedback(
-    payload: FeedbackSubmitRequest,
-    signal?: AbortSignal,
-  ): Promise<FeedbackSubmitResponse>;
   createAnalyzeJob(
     files: File[],
     options?: AnalyzeJobUploadOptions,
@@ -444,10 +352,6 @@ export type ApiClient = {
     jobId: string,
     signal?: AbortSignal,
   ): Promise<JobPlayersResponse>;
-  searchSimilar(
-    payload: SimilaritySearchRequest,
-    signal?: AbortSignal,
-  ): Promise<SimilaritySearchResponse>;
   getMlAtlas(signal?: AbortSignal): Promise<AtlasResponse>;
   getMlNeighbors(
     params: { steamid: string; match_id: string; k?: number },
