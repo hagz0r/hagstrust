@@ -72,6 +72,44 @@ If something is stuck and you can't `dev-down.ps1`, kill by window title:
 Get-Process | Where-Object MainWindowTitle -match 'hagstrust' | Stop-Process -Force
 ```
 
+## Background hooks
+
+Two fire-and-forget behaviours run automatically after the stack starts:
+
+### ML warmup on boot
+
+After `dev-up.ps1` confirms `/v1/health` returns 200, it spawns
+`scripts/_dev-warmup.ps1` in a hidden PowerShell window. That script POSTs
+`/v1/ml/audit` with the canonical payload (`channels_keep=[0..6]`,
+`magnitude_removed=false`, `ks=[5]`) to force the lazy torch model load while
+you are still reading the URL banner. The warmup window closes silently once the
+request completes (or after 60 s if the backend is slow).
+
+- In `-Quiet` mode the warmup window is hidden and produces no output.
+- Pass `-Verbose` to `dev-up.ps1` to see `[warmup]` progress lines in the
+  hidden console.
+
+### Atlas auto-refresh after analyze jobs
+
+When `AnalyzeJobRunner` finishes persisting a new batch to Postgres it
+schedules `scripts/precompute_embedding_atlas.py` as a fire-and-forget
+`asyncio` subprocess. The job-done response is sent to the client first; the
+atlas rebuild runs in the background and updates `data/ml/atlas.json` and
+`data/ml/atlas_embeddings.npz`. The next `GET /v1/ml/atlas` call (or frontend
+page refresh) picks up the new data automatically.
+
+Set `HAGSTRUST_AUTO_REFRESH_ATLAS=false` (or `0` / `no`) to disable this
+behaviour, e.g. during bulk ingestion or automated tests:
+
+```powershell
+$env:HAGSTRUST_AUTO_REFRESH_ATLAS = 'false'
+.\dev-up.ps1
+```
+
+The precompute script handles missing tensors gracefully — if
+`data/ml/tensors/` is empty the atlas is simply not updated and a warning is
+logged.
+
 ## Going public
 
 The local-dev scripts here are for `127.0.0.1`-only. If you want to

@@ -26,6 +26,7 @@ $logDir = Join-Path $repo '.dev-logs'
 $pidFile = Join-Path $repo '.dev-pids.json'
 $backendHelper = Join-Path $repo 'scripts\_dev-backend.ps1'
 $frontendHelper = Join-Path $repo 'scripts\_dev-frontend.ps1'
+$warmupHelper = Join-Path $repo 'scripts\_dev-warmup.ps1'
 
 # --- 1. Postgres via docker compose ----------------------------------------
 if (-not $NoDocker) {
@@ -118,6 +119,16 @@ if ($ready) {
     Write-Host "backend: ready  (PID $($backend.Id))" -ForegroundColor Green
 } else {
     Write-Host "backend: not responding yet - check the backend window for errors" -ForegroundColor Yellow
+}
+
+# --- 6b. Fire ML warmup detached so it never blocks the banner --------------
+# _dev-warmup.ps1 waits for /v1/health then POSTs /v1/ml/audit to force the
+# lazy torch model load. It exits silently after 60s if backend is still cold.
+if ($ready) {
+    $warmupArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-NonInteractive',
+                    '-File', $warmupHelper)
+    if ($Verbose) { $warmupArgs += '-Verbose' }
+    Start-Process -WindowStyle Hidden -FilePath 'powershell.exe' -ArgumentList $warmupArgs
 }
 
 if ($frontend) {
