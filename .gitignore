@@ -37,6 +37,10 @@ config.json
 !frontend/.env.production
 # Real deploy env (with the user's actual domain / DB creds) is gitignored.
 deploy/.env.deploy
+
+# Local dev runtime state (PIDs + tee'd logs from dev-up.ps1).
+.dev-pids.json
+.dev-logs/
 # User's actual cloudflared config goes to %USERPROFILE%\.cloudflared\.
 # In-repo we only ship deploy/cloudflared/config.example.yml.
 
