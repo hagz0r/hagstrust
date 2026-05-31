@@ -16,6 +16,11 @@ dependencies = [
   "tqdm>=4.66.0",
 ]
 
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "W", "I", "B", "UP"]
+exclude = ["frontend/", ".venv/", "data/", "deploy/", "infra/"]
+
 [tool.uv]
 package = false
 
