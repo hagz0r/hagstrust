@@ -1,7 +1,7 @@
 [project]
-name = "cs2-behavioral-fingerprint-mvp"
-version = "0.1.0"
-description = "MVP pipeline for CS2 demo ingestion/parsing and player-match dataset build."
+name = "hagstrust"
+version = "0.2.0"
+description = "Motor-encoder player identification from CS2 demos."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -14,10 +14,14 @@ dependencies = [
   "pyarrow>=16.0.0",
   "requests>=2.31.0",
   "tqdm>=4.66.0",
+  "umap-learn>=0.5",
 ]
 
 [tool.uv]
 package = false
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cu121"
 
 [dependency-groups]
 dev = [
@@ -31,9 +35,12 @@ api = [
     "pydantic>=2.0",
     "sqlalchemy[asyncio]>=2.0",
     "asyncpg>=0.29",
-    "qdrant-client>=1.9",
 ]
 test = [
     "pytest>=8.0",
     "pytest-asyncio>=0.23",
+]
+ml = [
+    "torch>=2.0",
+    "pytorch-metric-learning>=2.0",
 ]
