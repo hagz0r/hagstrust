@@ -97,7 +97,16 @@ async def google_callback(request: Request) -> RedirectResponse:
         redirect_uri=redirect_uri,
     )
 
-    resp = await client.get(_GOOGLE_USERINFO_URL, token=token)
+    # Authlib's AsyncOAuth2Client.get(url, token=token) signature differs
+    # across versions; using the bearer header directly is portable across
+    # httpx-backed clients.
+    access_token = token.get("access_token") if isinstance(token, dict) else getattr(token, "access_token", None)
+    if not access_token:
+        return JSONResponse(status_code=502, content={"detail": "Google did not return an access_token"})  # type: ignore[return-value]
+    resp = await client.get(
+        _GOOGLE_USERINFO_URL,
+        headers={"Authorization": f"Bearer {access_token}"},
+    )
     resp.raise_for_status()
     info: dict[str, Any] = resp.json()
 
