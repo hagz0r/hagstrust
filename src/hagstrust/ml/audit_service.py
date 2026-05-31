@@ -70,7 +70,7 @@ class AuditService:
             TensorStore,
             build_label_map,
             compute_channel_stats,
-            scan_tensor_dir,
+            scan_tensor_dir_with_store,
             split_by_player,
         )
         from hagstrust.ml.encoder import MotorEncoder
@@ -82,7 +82,15 @@ class AuditService:
                 f"motor encoder checkpoint missing: {CHECKPOINT}. "
                 "Run scripts/train_motor_encoder.py first."
             )
-        if not TENSOR_ROOT.exists() or not list(TENSOR_ROOT.glob("*.npz")):
+
+        _has_tensors = (
+            TENSOR_ROOT.exists()
+            and (
+                any(TENSOR_ROOT.glob("*.npz"))
+                or any(TENSOR_ROOT.glob("v*/*.npz"))
+            )
+        )
+        if not _has_tensors:
             raise RuntimeError(
                 f"no tensors under {TENSOR_ROOT}. "
                 "Run scripts/extract_motor_tensors.py first."
@@ -92,9 +100,8 @@ class AuditService:
         ckpt = torch.load(CHECKPOINT, map_location=self._device, weights_only=False)
         cfg = ckpt["config"]
 
-        segments = scan_tensor_dir(TENSOR_ROOT)
+        segments, store = scan_tensor_dir_with_store(TENSOR_ROOT)
         train, test = split_by_player(segments, test_fraction=0.2, seed=0)
-        store = TensorStore()
         mean, std = compute_channel_stats(train, tensor_root=TENSOR_ROOT, store=store)
         self._mean = mean
         self._std = std
@@ -265,7 +272,10 @@ class AuditService:
 
         import torch
 
-        npz_path = TENSOR_ROOT / f"{match_id}.npz"
+        from hagstrust.ml.dataset import scan_tensor_dir_with_store as _scan
+
+        _segs, _store = _scan(TENSOR_ROOT)
+        npz_path = _store.path_map.get(match_id) or (TENSOR_ROOT / f"{match_id}.npz")
         if not npz_path.exists():
             raise RuntimeError(f"unknown match: {match_id}")
         blob = np.load(npz_path)
