@@ -1,241 +1,102 @@
-# CS2 Behavioral Fingerprinting MVP Pipeline
+# Hagstrust
 
-Локальный Python-пайплайн для подготовки базового датасета из CS2 demo-файлов (без ML, только ingestion/parsing/dataset build).
+CS2 player-identity system: parse demos, extract 7-channel motor tensors, embed
+with a 1D-CNN encoder, and identify players by mouse-motion shape. The canonical
+benchmark (by_player, 24 held-out players) reaches **99.3% recall@5**. Cross-game
+transfer is an explicit design goal; validation against a second game is pending.
 
-## Что делает пайплайн
+---
 
-1. Принимает demo-архивы вручную или скачивает по списку прямых URL.
-2. Распаковывает `.dem.gz` и `.zip` в `.dem`.
-3. Парсит `.dem` через `awpy` (с fallback на старый API).
-4. Сохраняет структурированные таблицы в `parquet`.
-5. Строит dataset уровня `one row = one player in one match`.
+## Quickstart (local dev)
 
-## Структура проекта
+```powershell
+# 1 — start Postgres (Docker)
+docker compose -f infra\docker-compose.yml up -d
 
-```text
-project_root/
-  data/
-    demos_raw/
-    demos_extracted/
-    parsed/
-      ticks/
-    parsed_micro/
-    datasets/
-    metadata/
-  src/
-    config.py
-    download_demos.py
-    extract_archives.py
-    parse_demos.py
-    extract_micro_events.py
-    build_dataset.py
-    utils/
-      __init__.py
-      logging_utils.py
-      data_io.py
-      demo_sources.py
-      awpy_adapter.py
-      validation.py
-  pyproject.toml
-  uv.lock
-  .python-version
-  README.md
-  config.example.json
+# 2 — start backend + frontend
+.\dev-up.ps1
+
+# 3 — open the SPA
+start http://127.0.0.1:5173
 ```
 
-## Установка (uv)
+See `DEV.md` for flags (`-NoDocker`, `-NoFrontend`, `-Quiet`), prerequisites,
+and process-management details. For remote access over Cloudflare Tunnel see
+`deploy/README.md`.
 
-Требуется `uv` и Python 3.11+.
+---
 
-```bash
-uv sync
-```
+## Operator console pages
 
-`uv` сам создаст/обновит `.venv` и установит зависимости из `pyproject.toml` + `uv.lock`.
+| Hash route   | Page component             | Purpose                                         |
+|--------------|----------------------------|-------------------------------------------------|
+| `#analyze`   | `AnalyzePage.tsx`          | Upload demos, watch parsing progress            |
+| `#heatmap`   | `HeatmapPage.tsx`          | Position heatmap on map radar                   |
+| `#adapters`  | `AdaptersPage.tsx`         | Registered game adapters                        |
+| `#batches`   | `BatchesPage.tsx`          | Ingest batch status                             |
+| `#embeddings`| `EmbeddingAtlasPage.tsx`   | UMAP atlas of motor-encoder embeddings          |
+| `#neighbors` | `NeighborExplorerPage.tsx` | Pick a (player, match), inspect top-K by cosine |
+| `#audit`     | `AuditPlaygroundPage.tsx`  | Toggle channels / magnitude-removal, watch recall@K |
+| `#identify`  | `RoundIdentifierPage.tsx`  | Per-round single-segment player identification  |
 
-## Конфиг
+Default view: `#analyze`.
 
-Скопируйте `config.example.json` в `config.json` и настройте поля:
+---
 
-- `players`: список целевых игроков.
-- `demo_urls`: прямые URL на demo-файлы (опционально).
-- `match_urls`: ссылки на матчи (опционально; scraping отключен по умолчанию).
-- `per_player_demo_limit`: лимит демок на игрока.
-- `directories`: пути к данным.
-- `download`: таймауты/retry/source file.
-- `parse`: параметры парсинга и tick props.
+## ML pipeline at a glance
 
-## Входные режимы
+- **Parse** — `awpy`-based demo parser writes per-tick, per-shot, per-round tables
+- **7 channels** (per timestep @ 16 Hz, padded/truncated to 1024 steps): `d_yaw`, `d_pitch`, `d2_yaw`, `d2_pitch`, `speed`, `v_z`, `firing`
+- **1D-CNN encoder** — five strided Conv1d+BN+GELU blocks, adaptive average pool, linear projection to **128-d**, L2-normalised
+- **Training** — SupConLoss (temperature 0.1), 40 epochs, 121 pro players, 238 CS2 demos, 45,061 round-segments
+- **Cosine recall** — by_player canonical recall@5 = **99.3%**; per-round (no mean-pool) = **77.3%**; cross-game proxy (mouse-only + magnitude removed) = **98.8%** (CS2-only proxy — cross-game validation pending)
 
-### Режим A (manual)
+Full audit results (9 stress tests, 6 leakage hypotheses): [`data/ml/REPORT.md`](data/ml/REPORT.md).
 
-Положите архивы вручную в `data/demos_raw/`:
+---
 
-- `.dem`
-- `.dem.gz`
-- `.zip` (внутри ожидаются `.dem` или `.dem.gz`)
+## Where to look
 
-Запуск:
+| Path                                    | Role                                                    |
+|-----------------------------------------|---------------------------------------------------------|
+| `src/hagstrust/ml/motor_channels.py`    | Channel definitions and tensor extraction               |
+| `src/hagstrust/api/fastapi_app.py`      | API factory: routers (games, jobs, heatmap, maps, ml) + `/v1/batches/plan`, `/v1/adapters`, `/v1/batches/{…}/status`, `/v1/health` |
+| `infra/docker-compose.yml`              | Compose services: `postgres` (only service on main)     |
+| `frontend/src/lib/hashRoute.ts`         | SPA routing — VALID_VIEWS definition                    |
+| `frontend/src/pages/`                   | One `.tsx` per hash route (8 files)                     |
+| `data/ml/REPORT.md`                     | Recall numbers, leakage audit, stress tests             |
+| `DEV.md`                                | Local dev launcher docs                                 |
+| `deploy/README.md`                      | Cloudflare Tunnel + Access deploy guide                 |
 
-```bash
-uv run python src/download_demos.py --mode manual
-```
+---
 
-Этот шаг ничего не качает, только индексирует входные файлы и пишет `download_manifest`.
+## Status
 
-### Режим B (direct URLs)
+### Landed on main
 
-Подайте CSV/JSON со списком прямых ссылок.
+- Demo parsing pipeline (awpy-based, fallback-safe)
+- Motor tensor extraction — 7 channels, 1024 timesteps @ 16 Hz
+- 1D-CNN encoder training + SupConLoss (checkpoints in `data/ml/checkpoints/`)
+- Full recall audit: 9 stress tests, 6 leakage hypotheses verified
+- FastAPI backend with routers: games, jobs, heatmap, maps, ml
+- Operator SPA (React + Vite): all 8 hash routes wired
+- `dev-up.ps1` / `dev-down.ps1` / `dev-status.ps1` local launchers
+- Cloudflare Tunnel deploy guide (`deploy/README.md`)
+- Postgres schema (`infra/docker-compose.yml` + `infra/postgres/`)
 
-Пример CSV: `data/metadata/demo_sources.example.csv`
+### In-flight (pending merge from active worktrees)
 
-Обязательная колонка:
-- `url`
+The following worktrees exist but are not yet on main (`git worktree list`):
 
-Опциональные колонки:
-- `player`
-- `match_id`
-- `demo_filename`
-- `match_url`
+- `worktree-wf_bd19affb-484-1` through `-484-5` — in-flight lanes
+- `worktree-agent-a3b6c4f…`, `worktree-agent-a63da84…`, `worktree-agent-a74eee0…` — agent worktrees
 
-Запуск:
+Work known to be in those lanes (not landed): CI (no `.github/workflows` on
+main), hash dedup, observability, OAuth, atlas refresh, retention policy,
+Heatmap playback mode, Google OAuth backend scaffold.
 
-```bash
-uv run python src/download_demos.py --mode urls --source-file data/metadata/demo_sources.csv
-```
+---
 
-## Запуск пайплайна
+## License
 
-```bash
-uv run python src/download_demos.py
-uv run python src/extract_archives.py
-uv run python src/parse_demos.py
-uv run python src/extract_micro_events.py
-uv run python src/build_dataset.py
-```
-
-Дополнительно:
-
-```bash
-uv run python src/parse_demos.py --limit 5 --no-ticks
-uv run python src/extract_micro_events.py --tick-step 8 --limit 5
-uv run python src/extract_archives.py --overwrite
-```
-
-## Выходные артефакты
-
-После `parse_demos.py`:
-
-- `data/parsed/matches.parquet`
-- `data/parsed/players.parquet`
-- `data/parsed/kills.parquet`
-- `data/parsed/shots.parquet`
-- `data/parsed/ticks/ticks_<demo>.parquet` (если `parse_ticks=true`)
-
-После `extract_micro_events.py`:
-
-- `data/parsed_micro/aim.parquet`
-- `data/parsed_micro/shots.parquet`
-- `data/parsed_micro/movement.parquet`
-- `data/parsed_micro/damages.parquet` (опциональный источник для `is_hit`)
-
-После `build_dataset.py`:
-
-- `data/datasets/player_match_dataset.parquet`
-- `data/datasets/player_match_dataset.csv`
-
-## Поля итогового dataset
-
-`player_match_dataset.parquet` содержит минимум:
-
-- `demo_file`
-- `match_key`
-- `match_id`
-- `player_name`
-- `player_steamid`
-- `team_name`
-- `total_kills`
-- `total_deaths`
-- `total_assists`
-- `total_shots`
-- `total_rounds`
-- `map_name`
-
-## Micro-level данные
-
-`extract_micro_events.py` читает `.dem` из `data/demos_extracted/` и сохраняет поведенческие таблицы отдельно от агрегированного датасета.
-
-```bash
-uv run python src/extract_micro_events.py --tick-step 8
-```
-
-`--tick-step` задает downsampling tick-level данных: `8` означает сохранить каждый восьмой тик для `aim` и `movement`. Это снижает размер parquet без изменения event-level выстрелов.
-
-`aim.parquet` содержит:
-
-- `demo_file`
-- `player_id`
-- `player_name`
-- `tick`
-- `timestamp`
-- `round_num`
-- `yaw`
-- `pitch`
-- `yaw_unwrapped`
-
-`shots.parquet` содержит:
-
-- `demo_file`
-- `player_id`
-- `player_name`
-- `tick`
-- `timestamp`
-- `round_num`
-- `weapon`
-- `shot_index`
-- `ammo_before`
-- `ammo_after`
-- `is_hit`
-- `is_hit_source`
-
-`movement.parquet` содержит:
-
-- `demo_file`
-- `player_id`
-- `player_name`
-- `tick`
-- `timestamp`
-- `round_num`
-- `x`
-- `y`
-- `z`
-- `velocity`
-
-## Валидации и логи
-
-Реализованы sanity checks:
-
-- аномальное число игроков в матче,
-- неконсистентный round score,
-- подозрительно много убийств относительно числа раундов,
-- пустые/missing parquet output.
-
-Ошибки парсинга пишутся в:
-
-- `data/metadata/parse_errors.parquet`
-- `data/metadata/parse_errors.csv`
-
-Также на каждом этапе пишутся manifest-файлы:
-
-- `data/metadata/download_manifest.*`
-- `data/metadata/extract_manifest.*`
-
-## Ограничения текущей версии
-
-1. Парсинг ориентирован на `awpy` и совместимость с его текущим API; при нестабильности awpy fallback может вернуть меньше данных (особенно по ticks).
-2. `team_name` зависит от доступных полей в демке (`team_name`/`side`) и может быть частично пустым.
-3. Автоматический HTML scraping матч-страниц намеренно не включен в основной поток (чтобы не было хрупкого и потенциально ненадежного обхода).
-4. `match_id` определяется из manifest или по эвристике имени файла; не всегда доступен.
-5. Для больших объёмов tick-данных лучше хранить тики по-демочно (уже реализовано), а дальше делать отдельный этап агрегации.
-6. `is_hit` в micro `shots.parquet` выводится эвристически из damage events в окне после `weapon_fire`, если damage events доступны.
-7. Доступность `yaw`, `pitch`, `velocity` зависит от того, какие props отдаёт текущая связка `awpy`/`demoparser2` для конкретной демки.
+No license declared yet.
