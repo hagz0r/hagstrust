@@ -1,7 +1,7 @@
 [project]
-name = "cs2-behavioral-fingerprint-mvp"
-version = "0.1.0"
-description = "MVP pipeline for CS2 demo ingestion/parsing and player-match dataset build."
+name = "hagstrust"
+version = "0.2.0"
+description = "Motor-encoder player identification from CS2 demos."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
