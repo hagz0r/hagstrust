@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, AsyncIterator
 from hagstrust.adapters.base import AdapterRegistry
 from hagstrust.adapters.cs2 import CS2Adapter
 from hagstrust.jobs import AnalyzeJobRunner, JobEventBus
+from hagstrust.observability import configure_logging, init_sentry
 from hagstrust.storage.db import (
     create_async_engine_from_config,
     create_session_factory,
@@ -26,6 +27,8 @@ DEFAULT_UPLOAD_DIR = Path("data/uploads")
 
 @asynccontextmanager
 async def lifespan(app: "FastAPI") -> AsyncIterator[None]:
+    configure_logging()
+    init_sentry()
     config = default_db_config()
     engine = create_async_engine_from_config(config)
     session_factory = create_session_factory(engine)

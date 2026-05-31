@@ -40,6 +40,7 @@ def create_app():
     from hagstrust.api.routes import maps as maps_routes
     from hagstrust.api.routes import similarity as similarity_routes
     from hagstrust.api.state import lifespan
+    from hagstrust.observability import RequestIdMiddleware, setup_metrics
 
     app = FastAPI(title="Hagstrust Enterprise API", lifespan=lifespan)
     app.include_router(games_routes.router)
@@ -55,6 +56,8 @@ def create_app():
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["*"],
         )
+    app.add_middleware(RequestIdMiddleware)
+    setup_metrics(app)
     planning_service = BatchPlanningService()
     adapter_service = AdapterListingService(planning_service.adapter_registry)
     batch_status_service = BatchStatusService()
