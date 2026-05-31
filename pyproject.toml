@@ -17,6 +17,11 @@ dependencies = [
   "umap-learn>=0.5",
 ]
 
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "W", "I", "B", "UP"]
+exclude = ["frontend/", ".venv/", "data/", "deploy/", "infra/"]
+
 [tool.uv]
 package = false
 
