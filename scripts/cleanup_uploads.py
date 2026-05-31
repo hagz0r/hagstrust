@@ -145,12 +145,13 @@ def _build_candidates(
 def _delete_jobs(
     candidates: list[JobInfo],
     dry_run: bool,
+    uploads_dir: Path,
 ) -> tuple[int, int]:
     """Delete directories. Returns (count_deleted, bytes_freed)."""
     count = 0
     freed = 0
     for job in candidates:
-        target = UPLOADS_DIR / job.job_id
+        target = uploads_dir / job.job_id
         if dry_run:
             log.info(
                 "[DRY-RUN] would delete %s (status=%s finished_at=%s size=%s B)",
@@ -159,6 +160,8 @@ def _delete_jobs(
                 job.finished_at,
                 job.dir_size_bytes,
             )
+            count += 1
+            freed += job.dir_size_bytes
         else:
             log.info(
                 "Deleting %s (status=%s finished_at=%s size=%s B)",
@@ -167,9 +170,12 @@ def _delete_jobs(
                 job.finished_at,
                 job.dir_size_bytes,
             )
-            shutil.rmtree(target)
-        count += 1
-        freed += job.dir_size_bytes
+            try:
+                shutil.rmtree(target)
+                count += 1
+                freed += job.dir_size_bytes
+            except OSError as exc:
+                log.warning("Could not delete %s (%s) — skipping.", target, exc)
     return count, freed
 
 
@@ -179,9 +185,15 @@ def _evict_for_cap(
     max_size_bytes: int,
     already_queued: set[str],
     dry_run: bool,
+    uploads_dir: Path,
+    already_freed_bytes: int = 0,
 ) -> tuple[int, int]:
-    """Delete oldest terminal jobs until total size is under cap."""
-    total = sum(_dir_size(d) for d in all_dirs)
+    """Delete oldest terminal jobs until total size is under cap.
+
+    ``already_freed_bytes`` accounts for space freed in the same run by the
+    age-based pass so the cap check is not over-conservative.
+    """
+    total = sum(_dir_size(d) for d in all_dirs) - already_freed_bytes
     if total <= max_size_bytes:
         return 0, 0
 
@@ -213,7 +225,7 @@ def _evict_for_cap(
     for job in terminal:
         if total <= max_size_bytes:
             break
-        target = UPLOADS_DIR / job.job_id
+        target = uploads_dir / job.job_id
         if dry_run:
             log.info(
                 "[DRY-RUN] cap-evict %s (size=%s B, total=%s B)",
@@ -221,6 +233,9 @@ def _evict_for_cap(
                 job.dir_size_bytes,
                 total,
             )
+            total -= job.dir_size_bytes
+            count += 1
+            freed += job.dir_size_bytes
         else:
             log.info(
                 "Cap-evict %s (size=%s B, total=%s B)",
@@ -228,10 +243,13 @@ def _evict_for_cap(
                 job.dir_size_bytes,
                 total,
             )
-            shutil.rmtree(target)
-        total -= job.dir_size_bytes
-        count += 1
-        freed += job.dir_size_bytes
+            try:
+                shutil.rmtree(target)
+                total -= job.dir_size_bytes
+                count += 1
+                freed += job.dir_size_bytes
+            except OSError as exc:
+                log.warning("Could not delete %s (%s) — skipping.", target, exc)
     return count, freed
 
 
@@ -304,7 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     cutoff = datetime.now(tz=timezone.utc) - timedelta(days=args.max_age_days)
     age_candidates = _build_candidates(uuid_dirs, db_rows, cutoff)
 
-    count, freed = _delete_jobs(age_candidates, dry_run=args.dry_run)
+    count, freed = _delete_jobs(age_candidates, dry_run=args.dry_run, uploads_dir=uploads_dir)
     queued = {j.job_id for j in age_candidates}
 
     cap_count = 0
@@ -312,7 +330,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_size_gb is not None:
         max_bytes = int(args.max_size_gb * 1024 ** 3)
         cap_count, cap_freed = _evict_for_cap(
-            uuid_dirs, db_rows, max_bytes, queued, dry_run=args.dry_run
+            uuid_dirs,
+            db_rows,
+            max_bytes,
+            queued,
+            dry_run=args.dry_run,
+            uploads_dir=uploads_dir,
+            already_freed_bytes=freed,
         )
 
     _print_summary(count + cap_count, freed + cap_freed, len(uuid_dirs), args.dry_run)
