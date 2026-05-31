@@ -32,6 +32,7 @@ def create_app():
             "serving hagstrust.api.fastapi_app:create_app."
         ) from err
 
+    from hagstrust.api.routes import auth as auth_routes
     from hagstrust.api.routes import games as games_routes
     from hagstrust.api.routes import heatmap as heatmap_routes
     from hagstrust.api.routes import jobs as jobs_routes
@@ -41,6 +42,7 @@ def create_app():
     from hagstrust.observability import RequestIdMiddleware, setup_metrics
 
     app = FastAPI(title="Hagstrust Enterprise API", lifespan=lifespan)
+    app.include_router(auth_routes.router)
     app.include_router(games_routes.router)
     app.include_router(jobs_routes.router)
     app.include_router(heatmap_routes.router)
