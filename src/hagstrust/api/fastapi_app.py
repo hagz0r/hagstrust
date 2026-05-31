@@ -57,6 +57,10 @@ def create_app():
             allow_origins=cors_origins,
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["*"],
+            # Session cookie + Bearer flows from the frontend (5173 -> 8000)
+            # rely on credentialed requests. The browser drops the response
+            # when this is missing, even though the preflight returns 200.
+            allow_credentials=True,
         )
     app.add_middleware(RequestIdMiddleware)
     setup_metrics(app)
