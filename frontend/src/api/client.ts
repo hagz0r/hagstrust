@@ -1,25 +1,15 @@
 import type {
-  AdapterListingResponse,
-  AnalyzeFromUrlsRequest,
-  AnalyzeJobCreatedResponse,
-  AnalyzeJobUploadOptions,
   ApiClient,
   AtlasResponse,
   AuditInfo,
   AuditRequest,
   AuditResponse,
+  CurrentUser,
+  HealthResponse,
   IdentifiableMatchesResponse,
   IdentifyMatchResponse,
-  BatchStatusResponse,
-  GamesListResponse,
-  PlayerListResponse,
-  HealthResponse,
-  JobPlayersResponse,
-  JobStatusResponse,
-  MapData,
-  MatchListResponse,
-  MatchPositionsResponse,
   NeighborsResponse,
+  PlayerListResponse,
 } from "./types";
 
 const DEFAULT_BASE_URL = "http://127.0.0.1:8000";
@@ -69,6 +59,11 @@ async function request<T>(
     response = await fetch(`${baseUrl}${path}`, {
       ...init,
       signal,
+      // Send the session cookie on cross-origin requests (5173 → 8000).
+      // Backend cookie is SameSite=Lax; browsers permit this for same-host
+      // different-port on loopback. If served behind a real domain later,
+      // switch the cookie to SameSite=None; Secure and use HTTPS on both ends.
+      credentials: "include",
       headers: {
         Accept: "application/json",
         ...(sendsJsonBody ? { "Content-Type": "application/json" } : {}),
@@ -116,67 +111,17 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
   return {
     health: (signal) => request<HealthResponse>(baseUrl, "/v1/health", { method: "GET" }, signal),
 
-    listGames: (signal) =>
-      request<GamesListResponse>(baseUrl, "/v1/games", { method: "GET" }, signal),
+    getCurrentUser: (signal) =>
+      request<CurrentUser>(baseUrl, "/v1/auth/me", { method: "GET" }, signal),
 
-    listAdapters: (signal) =>
-      request<AdapterListingResponse>(baseUrl, "/v1/adapters", { method: "GET" }, signal),
-
-    getBatchStatus: ({ tenant_id, batch_external_id, game_key, platform_key }, signal) => {
-      const path =
-        `/v1/batches/${encodeSegment(tenant_id)}/${encodeSegment(batch_external_id)}/status` +
-        buildQuery({ game_key, platform_key });
-      return request<BatchStatusResponse>(baseUrl, path, { method: "GET" }, signal);
+    logout: async (signal) => {
+      await request<unknown>(baseUrl, "/v1/auth/logout", { method: "POST" }, signal);
     },
 
-    createAnalyzeJob: (files: File[], options?: AnalyzeJobUploadOptions) =>
-      uploadAnalyzeJob(baseUrl, files, options),
-
-    createAnalyzeJobFromUrls: (payload: AnalyzeFromUrlsRequest, signal) =>
-      request<AnalyzeJobCreatedResponse>(
-        baseUrl,
-        "/v1/jobs/analyze-from-urls",
-        { method: "POST", body: JSON.stringify(payload) },
-        signal,
-      ),
-
-    listMatches: (signal) =>
-      request<MatchListResponse>(baseUrl, "/v1/matches", { method: "GET" }, signal),
-
-    getMatchPositions: (matchId: string, signal) =>
-      request<MatchPositionsResponse>(
-        baseUrl,
-        `/v1/matches/${encodeSegment(matchId)}/positions`,
-        { method: "GET" },
-        signal,
-      ),
-
-    getMapData: (mapName: string, signal) =>
-      request<MapData>(
-        baseUrl,
-        `/v1/maps/${encodeSegment(mapName)}/data`,
-        { method: "GET" },
-        signal,
-      ),
-
-    mapRadarUrl: (mapName: string) =>
-      `${baseUrl}/v1/maps/${encodeSegment(mapName)}/radar.png`,
-
-    getJobStatus: (jobId: string, signal) =>
-      request<JobStatusResponse>(
-        baseUrl,
-        `/v1/jobs/${encodeSegment(jobId)}`,
-        { method: "GET" },
-        signal,
-      ),
-
-    getJobPlayers: (jobId: string, signal) =>
-      request<JobPlayersResponse>(
-        baseUrl,
-        `/v1/jobs/${encodeSegment(jobId)}/players`,
-        { method: "GET" },
-        signal,
-      ),
+    loginUrl: (next?: string) => {
+      const base = `${baseUrl}/v1/auth/google/login`;
+      return next ? `${base}?next=${encodeURIComponent(next)}` : base;
+    },
 
     getMlAtlas: (signal) =>
       request<AtlasResponse>(baseUrl, "/v1/ml/atlas", { method: "GET" }, signal),
@@ -216,61 +161,6 @@ export function createApiClient(baseUrl: string = resolveBaseUrl()): ApiClient {
         signal,
       ),
   };
-}
-
-function uploadAnalyzeJob(
-  baseUrl: string,
-  files: File[],
-  options?: AnalyzeJobUploadOptions,
-): Promise<AnalyzeJobCreatedResponse> {
-  const formData = new FormData();
-  for (const file of files) formData.append("files", file, file.name);
-  if (options?.game_key) formData.append("game_key", options.game_key);
-  const url = `${baseUrl}/v1/jobs/analyze`;
-
-  return new Promise<AnalyzeJobCreatedResponse>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", url);
-    xhr.responseType = "text";
-    xhr.setRequestHeader("Accept", "application/json");
-
-    if (options?.onProgress) {
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && options.onProgress) {
-          options.onProgress({ loaded: event.loaded, total: event.total });
-        }
-      };
-    }
-
-    xhr.onload = () => {
-      const text = xhr.responseText;
-      const payload: unknown = text.length > 0 ? safeJson(text) : null;
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(payload as AnalyzeJobCreatedResponse);
-        return;
-      }
-      const detail = extractDetail(payload) ?? xhr.statusText;
-      reject(new ApiError(xhr.status, detail, payload));
-    };
-
-    xhr.onerror = () => {
-      reject(new ApiError(0, `Cannot reach API at ${baseUrl}. Is the backend running?`));
-    };
-
-    xhr.onabort = () => {
-      reject(new DOMException("Upload aborted", "AbortError"));
-    };
-
-    if (options?.signal) {
-      if (options.signal.aborted) {
-        xhr.abort();
-        return;
-      }
-      options.signal.addEventListener("abort", () => xhr.abort(), { once: true });
-    }
-
-    xhr.send(formData);
-  });
 }
 
 export const apiBaseUrl = resolveBaseUrl();

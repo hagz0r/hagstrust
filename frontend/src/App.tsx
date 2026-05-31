@@ -1,11 +1,7 @@
 import { useEffect } from "react";
 import { ShellLayout, type ConnectionStatus } from "@/components/layout/ShellLayout";
-import { AdaptersPage } from "@/pages/AdaptersPage";
-import { AnalyzePage } from "@/pages/AnalyzePage";
 import { AuditPlaygroundPage } from "@/pages/AuditPlaygroundPage";
-import { BatchesPage } from "@/pages/BatchesPage";
 import { EmbeddingAtlasPage } from "@/pages/EmbeddingAtlasPage";
-import { HeatmapPage } from "@/pages/HeatmapPage";
 import { NeighborExplorerPage } from "@/pages/NeighborExplorerPage";
 import { RoundIdentifierPage } from "@/pages/RoundIdentifierPage";
 import { apiClient } from "@/api/client";
@@ -34,10 +30,6 @@ export function App() {
       onSelectView={setView}
       view={view}
     >
-      {view === "analyze" ? <AnalyzePage /> : null}
-      {view === "heatmap" ? <HeatmapPage /> : null}
-      {view === "adapters" ? <AdaptersPage /> : null}
-      {view === "batches" ? <BatchesPage /> : null}
       {view === "embeddings" ? <EmbeddingAtlasPage /> : null}
       {view === "neighbors" ? <NeighborExplorerPage /> : null}
       {view === "audit" ? <AuditPlaygroundPage /> : null}

@@ -1,26 +1,9 @@
 import { useEffect, useState } from "react";
 
-export type ViewId =
-  | "analyze"
-  | "heatmap"
-  | "adapters"
-  | "batches"
-  | "embeddings"
-  | "neighbors"
-  | "audit"
-  | "identify";
+export type ViewId = "embeddings" | "neighbors" | "audit" | "identify";
 
-export const DEFAULT_VIEW: ViewId = "analyze";
-const VALID_VIEWS: readonly ViewId[] = [
-  "analyze",
-  "heatmap",
-  "adapters",
-  "batches",
-  "embeddings",
-  "neighbors",
-  "audit",
-  "identify",
-];
+export const DEFAULT_VIEW: ViewId = "embeddings";
+const VALID_VIEWS: readonly ViewId[] = ["embeddings", "neighbors", "audit", "identify"];
 
 function readHash(): ViewId {
   const raw = window.location.hash.replace(/^#/, "").trim();

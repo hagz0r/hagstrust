@@ -2,52 +2,28 @@ import type { ReactNode } from "react";
 import {
   Fingerprint,
   FlaskConical,
-  Layers3,
-  Map as MapIcon,
-  PackageSearch,
+  LogIn,
+  LogOut,
   ScatterChart,
   Search,
   ShieldCheck,
-  UploadCloud,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { ViewId } from "@/lib/hashRoute";
-import { apiBaseUrl } from "@/api/client";
+import { apiBaseUrl, apiClient } from "@/api/client";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 
 type NavItem = {
   id: ViewId;
   label: string;
   description: string;
-  icon: typeof Layers3;
+  icon: typeof ScatterChart;
 };
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    id: "analyze",
-    label: "Analyze demos",
-    description: "Upload demos, find players similar across matches",
-    icon: UploadCloud,
-  },
-  {
-    id: "heatmap",
-    label: "Position heatmap",
-    description: "Visualise player positions on the map radar",
-    icon: MapIcon,
-  },
-  {
-    id: "adapters",
-    label: "Adapters",
-    description: "Registered ingest adapters and capabilities",
-    icon: Layers3,
-  },
-  {
-    id: "batches",
-    label: "Batches",
-    description: "Inspect ingest workflow status by batch",
-    icon: PackageSearch,
-  },
   {
     id: "embeddings",
     label: "Embedding Atlas",
@@ -90,6 +66,7 @@ export function ShellLayout({
   connection,
 }: ShellLayoutProps) {
   const active = NAV_ITEMS.find((item) => item.id === view) ?? NAV_ITEMS[0];
+  const auth = useCurrentUser();
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -157,13 +134,71 @@ export function ShellLayout({
                 {active.description}
               </h1>
             </div>
-            <MobileNav onSelect={onSelectView} view={view} />
+            <div className="flex items-center gap-3">
+              <MobileNav onSelect={onSelectView} view={view} />
+              <AuthWidget auth={auth} />
+            </div>
           </div>
           <Separator />
         </header>
 
         <main className="grid gap-6 p-6">{children}</main>
       </div>
+    </div>
+  );
+}
+
+function AuthWidget({
+  auth,
+}: {
+  auth: ReturnType<typeof useCurrentUser>;
+}) {
+  if (auth.status === "loading") {
+    return <Skeleton className="h-8 w-32" />;
+  }
+
+  if (auth.status === "anonymous") {
+    return (
+      <a
+        className={cn(
+          "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium",
+          "text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+        )}
+        href={apiClient.loginUrl()}
+      >
+        <LogIn size={16} />
+        Sign in with Google
+      </a>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      {auth.user.picture ? (
+        <img
+          alt={auth.user.name}
+          className="size-8 rounded-full object-cover"
+          src={auth.user.picture}
+        />
+      ) : (
+        <div className="grid size-8 place-items-center rounded-full bg-muted text-xs font-medium">
+          {auth.user.name.slice(0, 1).toUpperCase()}
+        </div>
+      )}
+      <span className="max-w-[120px] truncate text-sm font-medium">
+        {auth.user.name || auth.user.email}
+      </span>
+      <button
+        aria-label="Sign out"
+        className={cn(
+          "rounded-md p-1.5 text-muted-foreground transition-colors",
+          "hover:bg-accent hover:text-accent-foreground",
+        )}
+        onClick={() => apiClient.logout().then(() => auth.refetch())}
+        type="button"
+      >
+        <LogOut size={16} />
+      </button>
     </div>
   );
 }
