@@ -1,0 +1,24 @@
+# Optional service: automatically pulls your own CS2 matchmaking demos from
+# Steam (via the GCPD page - https://steamcommunity.com/my/gcpd/730) on a
+# schedule, using the well-maintained cs-demo-downloader project:
+# https://github.com/claabs/cs-demo-downloader
+#
+# This is kept as a SEPARATE compose file from infra/docker-compose.yml
+# (which stays Postgres-only) since it's opt-in and needs your own Steam
+# credentials in deploy/cs-demo-downloader/config.json (gitignored, never
+# commit it).
+#
+# Usage:
+#   1. cp deploy/cs-demo-downloader/config.example.json deploy/cs-demo-downloader/config.json
+#   2. fill in your Steam username/password (+ Steam Guard secret if you use 2FA)
+#   3. docker compose -f infra/docker-compose.steam-demos.yml up -d
+#
+# Demos land (decompressed .dem files) in ./data/steam_demos/ on the host,
+# which scripts/watch_and_upload_demos.py polls and uploads to the backend.
+services:
+  cs-demo-downloader:
+    image: ghcr.io/claabs/cs-demo-downloader:latest
+    restart: unless-stopped
+    volumes:
+      - ../deploy/cs-demo-downloader:/config
+      - ../data/steam_demos:/demos

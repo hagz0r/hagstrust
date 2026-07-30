@@ -1,0 +1,64 @@
+[project]
+name = "hagstrust"
+version = "0.2.0"
+description = "Motor-encoder player identification from CS2 demos."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "awpy>=2.0.0",
+  "curl-cffi>=0.15.0",
+  "demoparser2>=0.41.2",
+  "httpx>=0.27.0",
+  "pandas>=2.2.0",
+  "psycopg[binary]>=3.3.4",
+  "pyarrow>=16.0.0",
+  "requests>=2.31.0",
+  "tqdm>=4.66.0",
+  "umap-learn>=0.5",
+  "zstandard>=0.22.0",
+  "kaggle>=1.6.0",
+]
+
+[tool.ruff]
+line-length = 100
+select = ["E", "F", "W", "I", "B", "UP"]
+exclude = ["frontend/", ".venv/", "data/", "deploy/", "infra/"]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu121"
+url = "https://download.pytorch.org/whl/cu121"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu121" }
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.2.0",
+    "jupyterlab>=4.5.6",
+]
+api = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "python-multipart>=0.0.9",
+    "pydantic>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.29",
+    "authlib>=1.3",
+    "itsdangerous>=2.2",
+    "prometheus-fastapi-instrumentator>=7.0",
+    "qdrant-client>=1.9",
+    "sentry-sdk[fastapi]>=2.0",
+    "structlog>=24.0",
+]
+test = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+ml = [
+    "torch>=2.0",
+    "pytorch-metric-learning>=2.0",
+]

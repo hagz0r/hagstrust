@@ -1,0 +1,85 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+
+# Virtualenvs and tool caches
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Coverage
+.coverage
+.coverage.*
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# IDE / OS
+.vscode/
+.idea/
+.ipynb_checkpoints/
+Thumbs.db
+.DS_Store
+
+# Local runtime config
+config.json
+.env
+.env.*
+# But keep the example template + the production-build env (no secrets in it).
+!.env.deploy.example
+!frontend/.env.production
+# Real deploy env (with the user's actual domain / DB creds) is gitignored.
+deploy/.env.deploy
+
+# Local dev runtime state (PIDs + tee'd logs from dev-up.ps1).
+.dev-pids.json
+.dev-logs/
+# User's actual cloudflared config goes to %USERPROFILE%\.cloudflared\.
+# In-repo we only ship deploy/cloudflared/config.example.yml.
+
+# Project data outputs (keep only examples)
+data/demos_raw/**
+data/demos_extracted/**
+data/parsed/**
+data/parsed_micro/**
+data/datasets/**
+data/uploads/**
+data/steam_demos/**
+data/metadata/uploaded_demo_hashes.json
+data/metadata/seen_hltv_matches.json
+data/metadata/*.parquet
+data/metadata/*.csv
+!data/metadata/demo_sources.example.csv
+
+# Benchmark — keep only the reproducible inputs (link lists / scripts),
+# exclude heavy downloads, scraped HTML caches, generated reports and
+# per-run logs / status / heatmaps.
+data/benchmark/archives/
+data/benchmark/demos/
+data/benchmark/demos2/
+data/benchmark/*.dem
+data/benchmark/*.rar
+data/benchmark/*.zip
+data/benchmark/*.gz
+data/benchmark/download.log
+data/benchmark/download_status.json
+data/benchmark/_hltv_page.html
+data/benchmark/REPORT.md
+data/benchmark/*.png
+
+# Position-cache parquet files (regeneratable from the source .dem).
+data/cache/
+
+# ML tensors / checkpoints — large + regeneratable from the .dem files.
+data/ml/tensors/
+data/ml/checkpoints/
+data/ml/*.partial
+# Atlas runtime npz (regenerable via scripts/precompute_embedding_atlas.py).
+data/ml/atlas_embeddings.npz

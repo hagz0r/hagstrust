@@ -1,0 +1,18 @@
+{
+  "_comment": "Copy this file to config.json in the same folder and fill in real values. config.json is gitignored - never commit real Steam credentials.",
+
+  "gcpdLogins": [
+    {
+      "username": "your-steam-username",
+      "password": "your-steam-password",
+      "secret": ""
+    }
+  ],
+
+  "_secret_comment": "Only needed if your account has Steam Guard mobile authenticator enabled. This is the shared_secret from a Steam Desktop Authenticator .maFile (base64, ~28 chars) - NOT your login password and NOT a one-time code. Leave empty string if you don't use 2FA, but note Steam accounts without 2FA can't trade/use the market and are generally less secure - this is just what the tool needs technically.",
+
+  "logLevel": "info",
+  "runOnStartup": true,
+  "_cronSchedule_comment": "Standard 5-field cron. Default below = every 2 hours. Don't go tighter than hourly - this logs into Steam each run.",
+  "cronSchedule": "0 */2 * * *"
+}

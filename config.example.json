@@ -1,0 +1,45 @@
+{
+  "players": [
+    "donk",
+    "m0NESY"
+  ],
+  "demo_urls": [],
+  "match_urls": [],
+  "per_player_demo_limit": 10,
+  "modes": [
+    "download",
+    "extract",
+    "parse",
+    "extract-micro-events",
+    "build-dataset"
+  ],
+  "directories": {
+    "data_root": "data",
+    "demos_raw": "data/demos_raw",
+    "demos_extracted": "data/demos_extracted",
+    "parsed": "data/parsed",
+    "parsed_micro": "data/parsed_micro",
+    "datasets": "data/datasets",
+    "metadata": "data/metadata"
+  },
+  "download": {
+    "timeout_seconds": 120,
+    "chunk_size_bytes": 1048576,
+    "max_retries": 2,
+    "overwrite": false,
+    "source_file": "data/metadata/demo_sources.csv",
+    "enable_optional_match_scraping": false
+  },
+  "parse": {
+    "overwrite": false,
+    "parse_ticks": true,
+    "tick_player_props": [
+      "X",
+      "Y",
+      "Z",
+      "health",
+      "armor_value"
+    ],
+    "events": null
+  }
+}

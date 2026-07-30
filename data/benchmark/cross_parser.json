@@ -1,0 +1,438 @@
+[
+  {
+    "demo": "faze-vs-spirit-dust2",
+    "external_match_id": "faze-vs-spirit-dust2",
+    "n_rows": 10,
+    "max_abs_delta_kills": 1,
+    "max_abs_delta_deaths": 2,
+    "rows": [
+      {
+        "steamid": "76561198386265483",
+        "name": "donk",
+        "awpy_kills": 18,
+        "demoparser2_kills": 19,
+        "delta_kills": -1,
+        "awpy_deaths": 7,
+        "demoparser2_deaths": 8,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198045898864",
+        "name": "chopper",
+        "awpy_kills": 16,
+        "demoparser2_kills": 17,
+        "delta_kills": -1,
+        "awpy_deaths": 6,
+        "demoparser2_deaths": 7,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198081484775",
+        "name": "sh1ro",
+        "awpy_kills": 14,
+        "demoparser2_kills": 15,
+        "delta_kills": -1,
+        "awpy_deaths": 6,
+        "demoparser2_deaths": 8,
+        "delta_deaths": -2
+      },
+      {
+        "steamid": "76561198872013168",
+        "name": "tN1R",
+        "awpy_kills": 11,
+        "demoparser2_kills": 12,
+        "delta_kills": -1,
+        "awpy_deaths": 8,
+        "demoparser2_deaths": 9,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198210626739",
+        "name": "zweih",
+        "awpy_kills": 10,
+        "demoparser2_kills": 11,
+        "delta_kills": -1,
+        "awpy_deaths": 8,
+        "demoparser2_deaths": 9,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198016255205",
+        "name": "Twistzz",
+        "awpy_kills": 10,
+        "demoparser2_kills": 10,
+        "delta_kills": 0,
+        "awpy_deaths": 14,
+        "demoparser2_deaths": 14,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198178737429",
+        "name": "jcobbb",
+        "awpy_kills": 7,
+        "demoparser2_kills": 7,
+        "delta_kills": 0,
+        "awpy_deaths": 13,
+        "demoparser2_deaths": 13,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198201620490",
+        "name": "broky",
+        "awpy_kills": 7,
+        "demoparser2_kills": 7,
+        "delta_kills": 0,
+        "awpy_deaths": 13,
+        "demoparser2_deaths": 13,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561197989430253",
+        "name": "karrigan",
+        "awpy_kills": 6,
+        "demoparser2_kills": 6,
+        "delta_kills": 0,
+        "awpy_deaths": 14,
+        "demoparser2_deaths": 14,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198068422762",
+        "name": "frozen",
+        "awpy_kills": 5,
+        "demoparser2_kills": 5,
+        "delta_kills": 0,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 15,
+        "delta_deaths": 0
+      }
+    ]
+  },
+  {
+    "demo": "spirit-vs-falcons-m1-dust2",
+    "external_match_id": "spirit-vs-falcons-m1-dust2",
+    "n_rows": 10,
+    "max_abs_delta_kills": 0,
+    "max_abs_delta_deaths": 2,
+    "rows": [
+      {
+        "steamid": "76561199032006224",
+        "name": "kyousuke",
+        "awpy_kills": 32,
+        "demoparser2_kills": 32,
+        "delta_kills": 0,
+        "awpy_deaths": 18,
+        "demoparser2_deaths": 18,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198074762801",
+        "name": "m0NESY",
+        "awpy_kills": 27,
+        "demoparser2_kills": 27,
+        "delta_kills": 0,
+        "awpy_deaths": 18,
+        "demoparser2_deaths": 18,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198386265483",
+        "name": "donk",
+        "awpy_kills": 21,
+        "demoparser2_kills": 21,
+        "delta_kills": 0,
+        "awpy_deaths": 21,
+        "demoparser2_deaths": 21,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198081484775",
+        "name": "sh1ro",
+        "awpy_kills": 20,
+        "demoparser2_kills": 20,
+        "delta_kills": 0,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 15,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198041683378",
+        "name": "NiKo",
+        "awpy_kills": 19,
+        "demoparser2_kills": 19,
+        "delta_kills": 0,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 15,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198045898864",
+        "name": "chopper",
+        "awpy_kills": 18,
+        "demoparser2_kills": 18,
+        "delta_kills": 0,
+        "awpy_deaths": 25,
+        "demoparser2_deaths": 25,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561197996678278",
+        "name": "TeSeS",
+        "awpy_kills": 14,
+        "demoparser2_kills": 14,
+        "delta_kills": 0,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 15,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198057282432",
+        "name": "kyxsan",
+        "awpy_kills": 13,
+        "demoparser2_kills": 13,
+        "delta_kills": 0,
+        "awpy_deaths": 20,
+        "demoparser2_deaths": 21,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198210626739",
+        "name": "zweih",
+        "awpy_kills": 13,
+        "demoparser2_kills": 13,
+        "delta_kills": 0,
+        "awpy_deaths": 21,
+        "demoparser2_deaths": 21,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198872013168",
+        "name": "tN1R",
+        "awpy_kills": 13,
+        "demoparser2_kills": 13,
+        "delta_kills": 0,
+        "awpy_deaths": 22,
+        "demoparser2_deaths": 24,
+        "delta_deaths": -2
+      }
+    ]
+  },
+  {
+    "demo": "spirit-vs-falcons-m2-nuke",
+    "external_match_id": "spirit-vs-falcons-m2-nuke",
+    "n_rows": 10,
+    "max_abs_delta_kills": 1,
+    "max_abs_delta_deaths": 1,
+    "rows": [
+      {
+        "steamid": "76561198074762801",
+        "name": "m0NESY",
+        "awpy_kills": 20,
+        "demoparser2_kills": 20,
+        "delta_kills": 0,
+        "awpy_deaths": 11,
+        "demoparser2_deaths": 11,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198041683378",
+        "name": "NiKo",
+        "awpy_kills": 17,
+        "demoparser2_kills": 17,
+        "delta_kills": 0,
+        "awpy_deaths": 13,
+        "demoparser2_deaths": 13,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198872013168",
+        "name": "tN1R",
+        "awpy_kills": 17,
+        "demoparser2_kills": 17,
+        "delta_kills": 0,
+        "awpy_deaths": 17,
+        "demoparser2_deaths": 17,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198210626739",
+        "name": "zweih",
+        "awpy_kills": 15,
+        "demoparser2_kills": 15,
+        "delta_kills": 0,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 16,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561197996678278",
+        "name": "TeSeS",
+        "awpy_kills": 13,
+        "demoparser2_kills": 14,
+        "delta_kills": -1,
+        "awpy_deaths": 13,
+        "demoparser2_deaths": 14,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198081484775",
+        "name": "sh1ro",
+        "awpy_kills": 14,
+        "demoparser2_kills": 14,
+        "delta_kills": 0,
+        "awpy_deaths": 9,
+        "demoparser2_deaths": 9,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561199032006224",
+        "name": "kyousuke",
+        "awpy_kills": 12,
+        "demoparser2_kills": 13,
+        "delta_kills": -1,
+        "awpy_deaths": 14,
+        "demoparser2_deaths": 15,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198386265483",
+        "name": "donk",
+        "awpy_kills": 11,
+        "demoparser2_kills": 11,
+        "delta_kills": 0,
+        "awpy_deaths": 16,
+        "demoparser2_deaths": 16,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198057282432",
+        "name": "kyxsan",
+        "awpy_kills": 9,
+        "demoparser2_kills": 10,
+        "delta_kills": -1,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 16,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198045898864",
+        "name": "chopper",
+        "awpy_kills": 9,
+        "demoparser2_kills": 9,
+        "delta_kills": 0,
+        "awpy_deaths": 14,
+        "demoparser2_deaths": 14,
+        "delta_deaths": 0
+      }
+    ]
+  },
+  {
+    "demo": "spirit-vs-liquid-train",
+    "external_match_id": "spirit-vs-liquid-train",
+    "n_rows": 10,
+    "max_abs_delta_kills": 1,
+    "max_abs_delta_deaths": 2,
+    "rows": [
+      {
+        "steamid": "76561198386265483",
+        "name": "donk",
+        "awpy_kills": 30,
+        "demoparser2_kills": 30,
+        "delta_kills": 0,
+        "awpy_deaths": 11,
+        "demoparser2_deaths": 11,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198081484775",
+        "name": "sh1ro",
+        "awpy_kills": 24,
+        "demoparser2_kills": 25,
+        "delta_kills": -1,
+        "awpy_deaths": 8,
+        "demoparser2_deaths": 10,
+        "delta_deaths": -2
+      },
+      {
+        "steamid": "76561198283989223",
+        "name": "ultimate",
+        "awpy_kills": 14,
+        "demoparser2_kills": 14,
+        "delta_kills": 0,
+        "awpy_deaths": 16,
+        "demoparser2_deaths": 16,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198053126645",
+        "name": "NertZ",
+        "awpy_kills": 13,
+        "demoparser2_kills": 13,
+        "delta_kills": 0,
+        "awpy_deaths": 18,
+        "demoparser2_deaths": 18,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198872013168",
+        "name": "tN1R",
+        "awpy_kills": 12,
+        "demoparser2_kills": 13,
+        "delta_kills": -1,
+        "awpy_deaths": 12,
+        "demoparser2_deaths": 13,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198150673360",
+        "name": "siuhy",
+        "awpy_kills": 12,
+        "demoparser2_kills": 12,
+        "delta_kills": 0,
+        "awpy_deaths": 18,
+        "demoparser2_deaths": 18,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198210626739",
+        "name": "zweih",
+        "awpy_kills": 11,
+        "demoparser2_kills": 12,
+        "delta_kills": -1,
+        "awpy_deaths": 15,
+        "demoparser2_deaths": 16,
+        "delta_deaths": -1
+      },
+      {
+        "steamid": "76561198066693739",
+        "name": "EliGE",
+        "awpy_kills": 9,
+        "demoparser2_kills": 9,
+        "delta_kills": 0,
+        "awpy_deaths": 16,
+        "demoparser2_deaths": 16,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198001151695",
+        "name": "NAF-FLY",
+        "awpy_kills": 8,
+        "demoparser2_kills": 8,
+        "delta_kills": 0,
+        "awpy_deaths": 16,
+        "demoparser2_deaths": 16,
+        "delta_deaths": 0
+      },
+      {
+        "steamid": "76561198045898864",
+        "name": "chopper",
+        "awpy_kills": 7,
+        "demoparser2_kills": 8,
+        "delta_kills": -1,
+        "awpy_deaths": 10,
+        "demoparser2_deaths": 11,
+        "delta_deaths": -1
+      }
+    ]
+  }
+]

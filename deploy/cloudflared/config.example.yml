@@ -1,0 +1,38 @@
+# Cloudflare Tunnel config — copy to %USERPROFILE%\.cloudflared\config.yml
+# after `cloudflared tunnel create hagstrust` mints the credentials JSON.
+#
+# Then route DNS for both hostnames at your domain:
+#   cloudflared tunnel route dns hagstrust app.example.com
+#   cloudflared tunnel route dns hagstrust api.example.com
+#
+# Finally, in the Cloudflare Zero Trust dashboard:
+#   Access → Applications → Add an application → Self-hosted
+#   Domain: app.example.com (repeat for api.example.com)
+#   Policy: Allow if Emails include <your email>
+
+# Replace with the UUID printed by `cloudflared tunnel create hagstrust`.
+tunnel: 00000000-0000-0000-0000-000000000000
+
+# Path printed by `cloudflared tunnel create` — typically:
+#   C:\Users\<you>\.cloudflared\<tunnel-uuid>.json
+credentials-file: C:\Users\hagz0r\.cloudflared\00000000-0000-0000-0000-000000000000.json
+
+# Ingress rules are matched top-to-bottom. The last entry MUST be a catch-all
+# that returns http_status:404, otherwise cloudflared refuses to start.
+ingress:
+  - hostname: app.example.com
+    service: http://127.0.0.1:4173
+    originRequest:
+      # vite preview returns absolute redirects with the host header echoed.
+      # Disable chunked encoding so the SPA loads cleanly on mobile data.
+      noTLSVerify: true
+      connectTimeout: 10s
+  - hostname: api.example.com
+    service: http://127.0.0.1:8000
+    originRequest:
+      # The audit endpoint's first call lazy-loads the model (~25 s on CPU,
+      # ~5 s on CUDA). Bump the read timeout so the first request doesn't
+      # 504 on a cold backend.
+      connectTimeout: 10s
+      noHappyEyeballs: true
+  - service: http_status:404
